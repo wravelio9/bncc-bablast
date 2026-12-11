@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { loadSmtpConfig } from "../config";
 import { RateLimiter } from "../rate-limiter";
+import { parseAttachments } from "../request-helper";
 import { selectJobs, validateAllTemplates } from "../runner";
 import { CsvSource, rowColToA1 } from "../sources";
 import { buildMessage, compileTemplate, htmlToText } from "../template";
@@ -108,4 +109,16 @@ test("RateLimiter respects AbortSignal", async () => {
   await limiter.wait(ac.signal); // first is immediate
   ac.abort();
   await assert.rejects(() => limiter.wait(ac.signal), { name: "AbortError" });
+});
+
+test("parseAttachments validates shape and total size", () => {
+  assert.deepEqual(parseAttachments(undefined), []);
+  assert.deepEqual(
+    parseAttachments([{ filename: " a.pdf ", contentBase64: "JVBERi0=" }]),
+    [{ filename: "a.pdf", content: "JVBERi0=", encoding: "base64" }],
+  );
+  assert.throws(() => parseAttachments("x"), /tidak valid/);
+  assert.throws(() => parseAttachments([{ filename: "", contentBase64: "" }]), /tidak valid/);
+  const big = "A".repeat(28 * 1024 * 1024); // ~21 MB decoded
+  assert.throws(() => parseAttachments([{ filename: "b.pdf", contentBase64: big }]), /20 MB/);
 });

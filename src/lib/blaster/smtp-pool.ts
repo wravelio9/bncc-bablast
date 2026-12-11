@@ -18,8 +18,10 @@ const TRANSIENT_CODES = new Set([
 
 export class SmtpPool {
   private readonly transporter: Transporter;
+  private readonly attachments: SmtpConfig["attachments"];
 
   constructor(cfg: SmtpConfig, maxWorkers = 5) {
+    this.attachments = cfg.attachments;
     const isImplicitTls = cfg.port === 465;
     this.transporter = nodemailer.createTransport({
       host: cfg.host,
@@ -59,6 +61,7 @@ export class SmtpPool {
           messageId: msg.messageId,
           ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
           ...(msg.headers ? { headers: msg.headers } : {}),
+          ...(this.attachments?.length ? { attachments: this.attachments } : {}),
         });
         return;
       } catch (err) {

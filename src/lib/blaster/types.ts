@@ -12,6 +12,13 @@ export interface SmtpConfig {
   unsubscribeUrl: string;
   emailCol: string;
   msgsPerConn: number;
+  attachments?: MailAttachment[];
+}
+
+export interface MailAttachment {
+  filename: string;
+  content: string;
+  encoding: "base64";
 }
 
 export interface DataSource {

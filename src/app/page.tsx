@@ -52,11 +52,24 @@ export default function HomePage() {
 
   const [subject, setSubject] = useState("");
   const [templateHtml, setTemplateHtml] = useState("");
+  const [editorMode, setEditorMode] = useState<"visual" | "code">("visual");
+  const editorRef = useRef<HTMLIFrameElement>(null);
+  const editorSynced = useRef<string | null>(null);
 
   const [workers, setWorkers] = useState(5);
   const [rate, setRate] = useState(5);
   const [limit, setLimit] = useState(0);
   const [resend, setResend] = useState(false);
+
+  const [smtpHost, setSmtpHost] = useState("");
+  const [smtpPort, setSmtpPort] = useState(587);
+  const [smtpUser, setSmtpUser] = useState("");
+  const [smtpPass, setSmtpPass] = useState("");
+  const [fromEmail, setFromEmail] = useState("");
+  const [fromName, setFromName] = useState("");
+  const [attachments, setAttachments] = useState<
+    { filename: string; contentBase64: string }[]
+  >([]);
 
   const [testTo, setTestTo] = useState("");
   const [previewMode, setPreviewMode] = useState<"html" | "text">("html");
@@ -83,6 +96,10 @@ export default function HomePage() {
         setSubject(d.subject || "");
         setWorkers(d.workers || 5);
         setRate(d.ratePerSec ?? 5);
+        setSmtpHost(d.smtpHost || "");
+        setSmtpPort(d.smtpPort || 587);
+        setFromEmail(d.fromEmail || "");
+        setFromName(d.fromName || "");
         if (d.defaultTemplate) setTemplateHtml(d.defaultTemplate);
       })
       .catch(() => {
@@ -123,6 +140,25 @@ export default function HomePage() {
     };
   }, [job?.id, job?.status]);
 
+  // Visual editor: an editable iframe so the template's own CSS can't leak into the app
+  useEffect(() => {
+    const doc = editorRef.current?.contentDocument;
+    if (!doc || editorSynced.current === templateHtml) return;
+    doc.open(); // also drops the previous input listener
+    // scripts never run in email clients; don't run them here either
+    doc.write(templateHtml.replace(/<script[\s\S]*?<\/script>/gi, ""));
+    doc.close();
+    doc.body.contentEditable = "true";
+    doc.body.style.minHeight = "100vh";
+    doc.addEventListener("input", () => {
+      const html =
+        (doc.doctype ? "<!DOCTYPE html>\n" : "") + doc.documentElement.outerHTML;
+      editorSynced.current = html;
+      setTemplateHtml(html);
+    });
+    editorSynced.current = templateHtml;
+  }, [templateHtml]);
+
   function buildPayload() {
     return {
       sourceType,
@@ -136,7 +172,28 @@ export default function HomePage() {
       rate,
       limit,
       resend,
+      smtp: {
+        host: smtpHost,
+        port: smtpPort,
+        user: smtpUser,
+        password: smtpPass,
+        fromEmail,
+        fromName,
+      },
+      attachments,
     };
+  }
+
+  function handleAttachmentUpload(e: ChangeEvent<HTMLInputElement>) {
+    for (const file of Array.from(e.target.files ?? [])) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const contentBase64 = String(reader.result ?? "").split(",")[1] ?? "";
+        setAttachments((prev) => [...prev, { filename: file.name, contentBase64 }]);
+      };
+      reader.readAsDataURL(file);
+    }
+    e.target.value = "";
   }
 
   function handleFileUpload(
@@ -247,13 +304,13 @@ export default function HomePage() {
           <div className="flex flex-wrap gap-2 rounded-full bg-white px-4 py-2.5 text-xs shadow-[0_10px_40px_rgba(30,58,123,0.08)]">
             <span
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium ${
-                defaults.hasSmtpCredentials
+                (defaults.hasSmtpCredentials || (smtpUser && smtpPass))
                   ? "bg-emerald-50 text-emerald-700"
                   : "bg-amber-50 text-amber-700"
               }`}
             >
               SMTP:{" "}
-              {defaults.hasSmtpCredentials
+              {(defaults.hasSmtpCredentials || (smtpUser && smtpPass))
                 ? `${defaults.smtpHost}:${defaults.smtpPort}`
                 : "Belum dikonfigurasi (.env)"}
             </span>
@@ -305,19 +362,18 @@ export default function HomePage() {
       </header>
 
       {errorMsg && (
-        <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mx-auto mb-5 max-w-3xl rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           <strong>Error:</strong> {errorMsg}
         </div>
       )}
       {infoMsg && (
-        <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+        <div className="mx-auto mb-5 max-w-3xl rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
           {infoMsg}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Config & Template */}
-        <section className="space-y-5 lg:col-span-6">
+      <div className="mx-auto max-w-3xl space-y-6">
+        <section className="space-y-6">
           {/* Data Source Card */}
           <div className="card">
             <h2 className="mb-4 text-lg font-bold text-brand-dark">
@@ -439,16 +495,169 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="label">
-                  Isi HTML (Jinja2 / Nunjucks)
-                </label>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="label mb-0!">Isi Email</span>
+                  <div className="inline-flex rounded-full bg-slate-100 p-1 text-xs font-medium">
+                    {(["visual", "code"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEditorMode(m)}
+                        className={`rounded-full px-3 py-1 transition ${
+                          editorMode === m
+                            ? "bg-brand text-white shadow"
+                            : "text-brand"
+                        }`}
+                      >
+                        {m === "visual" ? "Visual" : "Kode HTML"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="mb-2 text-xs text-slate-500">
+                  {editorMode === "visual"
+                    ? "Paste langsung isi email (dari Google Docs, Gmail, Word) — format ikut terbawa. Variabel tulis seperti {{ name }}."
+                    : "Paste kode HTML (Jinja2 / Nunjucks)."}
+                </p>
+                <iframe
+                  ref={editorRef}
+                  title="Editor visual template"
+                  className={`h-96 w-full rounded-xl border border-slate-300 bg-white ${
+                    editorMode === "visual" ? "" : "hidden"
+                  }`}
+                />
                 <textarea
-                  rows={11}
+                  hidden={editorMode !== "code"}
+                  rows={14}
                   value={templateHtml}
                   onChange={(e) => setTemplateHtml(e.target.value)}
                   placeholder="<h1>Halo {{ name }}</h1>"
                   className="field font-mono text-xs leading-relaxed"
                 />
+              </div>
+
+              <div>
+                <div className="mb-1.5 flex items-center justify-between">
+                  <span className="label mb-0!">Lampiran PDF</span>
+                  <label className="btn-outline cursor-pointer py-1.5! text-xs">
+                    + Tambah PDF
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf"
+                      multiple
+                      className="hidden"
+                      onChange={handleAttachmentUpload}
+                    />
+                  </label>
+                </div>
+                {attachments.length === 0 ? (
+                  <p className="text-xs text-slate-500">
+                    Belum ada lampiran. PDF dikirim sebagai attachment ke
+                    setiap penerima (maks. total 20 MB).
+                  </p>
+                ) : (
+                  <ul className="space-y-1.5">
+                    {attachments.map((a, i) => (
+                      <li
+                        key={`${a.filename}-${i}`}
+                        className="flex items-center justify-between rounded-xl bg-brand/5 px-3 py-2 text-xs"
+                      >
+                        <span className="truncate text-brand-dark">
+                          📄 {a.filename}{" "}
+                          <span className="text-slate-500">
+                            ({(a.contentBase64.length * 0.75 / 1024).toFixed(0)} KB)
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setAttachments((prev) => prev.filter((_, j) => j !== i))
+                          }
+                          className="ml-2 font-medium text-red-600 hover:underline"
+                        >
+                          Hapus
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* SMTP Card */}
+          <div className="card">
+            <h2 className="mb-1 text-lg font-bold text-brand-dark">
+              3. Akun SMTP Pengirim
+            </h2>
+            <p className="mb-4 text-xs text-slate-500">
+              Kosongkan field untuk memakai nilai dari .env. Untuk Gmail,
+              gunakan App Password, bukan password akun.
+            </p>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2">
+                <label className="label">SMTP Host</label>
+                <input
+                  type="text"
+                  value={smtpHost}
+                  onChange={(e) => setSmtpHost(e.target.value)}
+                  placeholder="smtp.gmail.com"
+                  className="field"
+                />
+              </div>
+              <div>
+                <label className="label">Port</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={smtpPort}
+                  onChange={(e) => setSmtpPort(Number(e.target.value) || 0)}
+                  className="field"
+                />
+              </div>
+              <div className="col-span-3 grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label">Username</label>
+                  <input
+                    type="text"
+                    autoComplete="username"
+                    value={smtpUser}
+                    onChange={(e) => setSmtpUser(e.target.value)}
+                    placeholder="kamu@gmail.com"
+                    className="field"
+                  />
+                </div>
+                <div>
+                  <label className="label">Password / App Password</label>
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    value={smtpPass}
+                    onChange={(e) => setSmtpPass(e.target.value)}
+                    placeholder="••••••••"
+                    className="field"
+                  />
+                </div>
+                <div>
+                  <label className="label">From Email</label>
+                  <input
+                    type="email"
+                    value={fromEmail}
+                    onChange={(e) => setFromEmail(e.target.value)}
+                    placeholder="(default: username)"
+                    className="field"
+                  />
+                </div>
+                <div>
+                  <label className="label">From Name</label>
+                  <input
+                    type="text"
+                    value={fromName}
+                    onChange={(e) => setFromName(e.target.value)}
+                    placeholder="BNCC"
+                    className="field"
+                  />
+                </div>
               </div>
             </div>
           </div>
@@ -456,7 +665,7 @@ export default function HomePage() {
           {/* Sending Options Card */}
           <div className="card">
             <h2 className="mb-3 text-lg font-bold text-brand-dark">
-              3. Pengaturan Pengiriman
+              4. Pengaturan Pengiriman
             </h2>
             <div className="grid grid-cols-3 gap-3">
               <div>
@@ -517,15 +726,14 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Right Column: Actions, Preview, Live Blast */}
-        <section className="space-y-5 lg:col-span-6">
+        <section className="space-y-6">
           {/* Action Bar */}
           <div className="card">
-            <h2 className="mb-3 text-lg font-bold text-brand-dark">
-              4. Cek & Eksekusi
+            <h2 className="mb-4 text-center text-lg font-bold text-brand-dark">
+              5. Cek & Eksekusi
             </h2>
 
-            <div className="flex flex-wrap gap-2.5">
+            <div className="flex flex-wrap justify-center gap-2.5">
               <button
                 type="button"
                 onClick={handlePreview}

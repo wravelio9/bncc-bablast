@@ -2,6 +2,9 @@ import { env, loadSmtpConfig } from "./config";
 import { selectJobs, validateAllTemplates } from "./runner";
 import { CsvSource, SheetSource } from "./sources";
 import { compileTemplate } from "./template";
+import type { MailAttachment, SmtpConfig } from "./types";
+
+const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 
 export interface BlastRequestPayload {
   sourceType: "sheets" | "csv";
@@ -15,6 +18,44 @@ export interface BlastRequestPayload {
   rate?: number;
   limit?: number;
   resend?: boolean;
+  smtp?: {
+    host?: string;
+    port?: number;
+    user?: string;
+    password?: string;
+    fromEmail?: string;
+    fromName?: string;
+  };
+  attachments?: { filename: string; contentBase64: string }[];
+}
+
+export function parseAttachments(list: unknown): MailAttachment[] {
+  if (list === undefined || list === null) return [];
+  if (!Array.isArray(list)) throw new Error("Format lampiran tidak valid.");
+  let total = 0;
+  return list.map((a) => {
+    const filename = typeof a?.filename === "string" ? a.filename.trim() : "";
+    if (!filename || typeof a?.contentBase64 !== "string") {
+      throw new Error("Format lampiran tidak valid.");
+    }
+    total += Buffer.byteLength(a.contentBase64, "base64");
+    if (total > MAX_ATTACHMENT_BYTES) {
+      throw new Error("Total ukuran lampiran maksimal 20 MB.");
+    }
+    return { filename, content: a.contentBase64, encoding: "base64" };
+  });
+}
+
+// Empty UI fields fall back to .env
+function smtpOverrides(s: BlastRequestPayload["smtp"]): Partial<SmtpConfig> {
+  const o: Partial<SmtpConfig> = {};
+  if (s?.host?.trim()) o.host = s.host.trim();
+  if (Number(s?.port) > 0) o.port = Number(s?.port);
+  if (s?.user?.trim()) o.user = s.user.trim();
+  if (s?.password) o.password = s.password;
+  if (s?.fromEmail?.trim()) o.fromEmail = s.fromEmail.trim();
+  if (s?.fromName?.trim()) o.fromName = s.fromName.trim();
+  return o;
 }
 
 export async function prepareBlastContext(payload: BlastRequestPayload) {
@@ -25,11 +66,13 @@ export async function prepareBlastContext(payload: BlastRequestPayload) {
     throw new Error("Template HTML wajib diisi.");
   }
 
-  const cfg = loadSmtpConfig(
-    payload.emailColumn?.trim()
+  const cfg = loadSmtpConfig({
+    ...smtpOverrides(payload.smtp),
+    ...(payload.emailColumn?.trim()
       ? { emailCol: payload.emailColumn.trim() }
-      : undefined,
-  );
+      : {}),
+    attachments: parseAttachments(payload.attachments),
+  });
 
   const bodyTpl = compileTemplate(payload.templateHtml, true);
   const subjectTpl = compileTemplate(payload.subject, false);
