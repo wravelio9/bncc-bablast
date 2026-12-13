@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: #f8fafc; color: #1e3a7b; margin: 0; padding: 14px; font-size: 13px; }
+  h1 { font-size: 20px; margin: 0 0 2px; text-align: center; }
+  .sub { text-align: center; color: #64748b; font-size: 12px; margin-bottom: 14px; }
+  .card { background: #fff; border-radius: 18px; padding: 14px; margin-bottom: 12px; box-shadow: 0 8px 30px rgba(30,58,123,.07); }
+  label { display: block; font-weight: 600; color: #2c4f9e; margin: 10px 0 5px; }
+  label:first-child { margin-top: 0; }
+  select, input[type=text] { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: #1e293b; font-size: 13px; }
+  select:focus, input:focus { outline: none; border-color: #2c4f9e; box-shadow: 0 0 0 3px rgba(44,79,158,.15); }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .hint { color: #64748b; font-size: 11px; margin-top: 4px; }
+  .check { display: flex; gap: 6px; align-items: center; font-weight: 400; color: #334155; margin-top: 12px; }
+  button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .primary { background: linear-gradient(90deg,#1e3a7b,#2c4f9e); color: #fff; width: 100%; box-shadow: 0 8px 20px rgba(44,79,158,.25); }
+  .outline { background: #fff; color: #2c4f9e; border: 1px solid rgba(44,79,158,.3); flex: 1; }
+  .icon { background: #fff; color: #2c4f9e; border: 1px solid rgba(44,79,158,.3); padding: 9px 11px; }
+  .actions { display: flex; gap: 8px; margin-bottom: 8px; }
+  .msg { border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; white-space: pre-line; }
+  .msg.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .msg.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stat { background: rgba(44,79,158,.05); border-radius: 12px; padding: 8px; }
+  .stat b { display: block; font-size: 17px; }
+  .quota { text-align: center; color: #64748b; font-size: 11px; }
+</style>
+</head>
+<body>
+  <h1>Email Blaster</h1>
+  <div class="sub" id="sheetInfo">Memuat...</div>
+  <div id="msg"></div>
+
+  <div class="card">
+    <label for="draft">Template (draft Gmail)</label>
+    <div class="row">
+      <select id="draft"></select>
+      <button class="icon" id="reload" title="Muat ulang draft">⟳</button>
+    </div>
+    <div class="hint">Tulis email di Gmail sebagai draft: paste isi berformat, tambah gambar &amp; lampiran PDF. Pakai {{ nama_kolom }} untuk personalisasi.</div>
+
+    <label for="emailCol">Kolom email</label>
+    <select id="emailCol"></select>
+
+    <label for="senderName">Nama pengirim</label>
+    <input type="text" id="senderName" placeholder="BNCC">
+
+    <label class="check"><input type="checkbox" id="resend"> Kirim ulang baris yang sudah SENT</label>
+  </div>
+
+  <div class="actions">
+    <button class="outline" id="checkBtn">Cek</button>
+    <button class="outline" id="testBtn">Test ke saya</button>
+  </div>
+  <button class="primary" id="sendBtn">Kirim Semua</button>
+
+  <div class="card" id="result" style="display:none; margin-top:12px"></div>
+  <div class="quota" id="quota"></div>
+
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var buttons = ["checkBtn", "testBtn", "sendBtn", "reload"];
+
+  function busy(on) { buttons.forEach(function (b) { $(b).disabled = on; }); }
+  function show(text, kind) { $("msg").innerHTML = text ? '<div class="msg ' + kind + '"></div>' : ""; if (text) $("msg").firstChild.textContent = text; }
+  function opts() {
+    return { draftId: $("draft").value, emailCol: $("emailCol").value, senderName: $("senderName").value.trim(), resend: $("resend").checked };
+  }
+  function call(fn, arg, onOk) {
+    show(""); busy(true);
+    google.script.run
+      .withSuccessHandler(function (r) { busy(false); onOk(r); })
+      .withFailureHandler(function (e) { busy(false); show(e.message || String(e), "err"); })[fn](arg);
+  }
+  function fillSelect(el, items, selected) {
+    el.innerHTML = "";
+    items.forEach(function (it) {
+      var o = document.createElement("option");
+      o.value = it.value; o.textContent = it.label; o.selected = it.value === selected;
+      el.appendChild(o);
+    });
+  }
+  function load() {
+    call("getInitData", undefined, function (d) {
+      $("sheetInfo").textContent = "Sheet aktif: " + d.sheetName;
+      fillSelect($("draft"), d.drafts.map(function (x) { return { value: x.id, label: x.subject }; }), $("draft").value);
+      var guess = d.headers.filter(function (h) { return /e-?mail/i.test(h); })[0];
+      fillSelect($("emailCol"), d.headers.map(function (h) { return { value: h, label: h }; }), $("emailCol").value || guess);
+      $("quota").textContent = "Sisa kuota kirim hari ini: " + d.quota + " email · akun " + d.me;
+      if (!d.drafts.length) show("Belum ada draft di Gmail. Buat draft dulu, lalu klik ⟳.", "err");
+    });
+  }
+  function stat(label, n) { return '<div class="stat">' + label + "<b>" + n + "</b></div>"; }
+
+  $("reload").onclick = load;
+  $("checkBtn").onclick = function () {
+    call("checkRows", opts(), function (r) {
+      $("result").style.display = "";
+      $("result").innerHTML = '<div class="stats">' + stat("Total baris", r.total) + stat("Akan dikirim", r.eligible) +
+        stat("Dilewati (SENT/Unsub)", r.skippedSent + r.skippedUnsub) + stat("Invalid/Duplikat", r.invalid + r.duplicate) + "</div>";
+      $("quota").textContent = "Sisa kuota kirim hari ini: " + r.quota + " email";
+      if (r.eligible > r.quota) show("Baris yang akan dikirim melebihi sisa kuota hari ini (" + r.quota + "). Sisanya bisa dikirim besok.", "err");
+    });
+  };
+  $("testBtn").onclick = function () { call("sendTest", opts(), function (m) { show(m, "ok"); }); };
+  $("sendBtn").onclick = function () {
+    if (!confirm("Kirim email ke semua baris yang lolos di sheet ini?")) return;
+    call("sendAll", opts(), function (r) {
+      var text = "Terkirim: " + r.ok + " · Gagal: " + r.fail;
+      if (r.remaining) text += "\nMasih " + r.remaining + " baris belum terkirim (batas waktu/kuota). Klik Kirim Semua lagi untuk lanjut.";
+      if (r.errors.length) text += "\n" + r.errors.join("\n");
+      show(text, r.fail ? "err" : "ok");
+    });
+  };
+  load();
+</script>
+</body>
+</html>

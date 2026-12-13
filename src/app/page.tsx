@@ -41,6 +41,11 @@ interface PreviewResponse {
   } | null;
 }
 
+const SMTP_PRESETS = [
+  { label: "Gmail", host: "smtp.gmail.com" },
+  { label: "Outlook", host: "smtp.office365.com" },
+];
+
 export default function HomePage() {
   const [defaults, setDefaults] = useState<DefaultsResponse | null>(null);
 
@@ -591,30 +596,25 @@ export default function HomePage() {
               3. Akun SMTP Pengirim
             </h2>
             <p className="mb-4 text-xs text-slate-500">
-              Kosongkan field untuk memakai nilai dari .env. Untuk Gmail,
-              gunakan App Password, bukan password akun.
+              Pilih penyedia email, lalu isi akunnya. Field kosong memakai
+              nilai dari .env. Gmail wajib memakai App Password.
             </p>
+            <div className="pill-tabs mx-auto mb-5 flex! w-fit">
+              {SMTP_PRESETS.map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => {
+                    setSmtpHost(p.host);
+                    setSmtpPort(587);
+                  }}
+                  className={`pill-tab ${smtpHost === p.host ? "pill-tab-active" : ""}`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <label className="label">SMTP Host</label>
-                <input
-                  type="text"
-                  value={smtpHost}
-                  onChange={(e) => setSmtpHost(e.target.value)}
-                  placeholder="smtp.gmail.com"
-                  className="field"
-                />
-              </div>
-              <div>
-                <label className="label">Port</label>
-                <input
-                  type="number"
-                  min={1}
-                  value={smtpPort}
-                  onChange={(e) => setSmtpPort(Number(e.target.value) || 0)}
-                  className="field"
-                />
-              </div>
               <div className="col-span-3 grid grid-cols-2 gap-3">
                 <div>
                   <label className="label">Username</label>
@@ -623,7 +623,7 @@ export default function HomePage() {
                     autoComplete="username"
                     value={smtpUser}
                     onChange={(e) => setSmtpUser(e.target.value)}
-                    placeholder="kamu@gmail.com"
+                    placeholder={smtpHost === "smtp.office365.com" ? "kamu@outlook.com" : "kamu@gmail.com"}
                     className="field"
                   />
                 </div>
