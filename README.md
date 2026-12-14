@@ -32,7 +32,7 @@ Buka tab berisi kontak (header di baris 1), lalu **Bablast → Buka**.
 | From Display Name / Reply-to | Nama pengirim dan alamat balasan |
 | Email To, Cc, Bcc | Kolom email penerima; Cc/Bcc bisa alamat tetap atau `{{ kolom }}` |
 | Subject | Boleh memakai `{{ kolom }}`. Boleh kosong kalau template-nya draft |
-| Body Template | **New** / **Edit** untuk template Bablast, atau pilih draft Gmail |
+| Body Template | **New** / **Edit** / **Delete** untuk template Bablast, atau pilih draft Gmail |
 | Filter Rows to Merge | Hanya proses baris dengan kolom = nilai tertentu |
 | Attachments | Paste link file Google Drive |
 | Schedule | Kirim otomatis pada waktu tertentu (satu jadwal per pengguna) |

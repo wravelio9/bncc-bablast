@@ -62,3 +62,13 @@ test("extractDataImages, htmlToText, driveIds", () => {
   assert.deepEqual(driveIds(""), []);
   assert.throws(() => driveIds("bukan link"), /tidak valid/);
 });
+
+test("templateRow: update, rename, new, name clash", () => {
+  const { templateRow } = mod.exports;
+  const t = [{ row: 1, name: "A" }, { row: 2, name: "B" }];
+  assert.equal(templateRow(t, "A", "A"), 1);
+  assert.equal(templateRow(t, "C", "B"), 2);
+  assert.equal(templateRow(t, "C", ""), 0);
+  assert.throws(() => templateRow(t, "A", ""), /sudah dipakai/);
+  assert.throws(() => templateRow(t, "A", "B"), /sudah dipakai/);
+});

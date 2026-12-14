@@ -13,13 +13,13 @@ var MAX_ATTACHMENT_BYTES = 24 * 1024 * 1024;
 var MAX_RUN_MS = 5 * 60 * 1000;
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu("Bablast").addItem("Buka", "showDialog").addToUi();
+  SpreadsheetApp.getUi().createMenu("BABLAST!!").addItem("Buka", "showDialog").addToUi();
 }
 
 function showDialog() {
   var name = SpreadsheetApp.getActiveSheet().getName();
   SpreadsheetApp.getUi().showModalDialog(
-    HtmlService.createHtmlOutputFromFile("Sidebar").setWidth(820).setHeight(650),
+    HtmlService.createHtmlOutputFromFile("Sidebar").setWidth(1100).setHeight(700),
     "Bablast: Mail Merge dari '" + name + "'",
   );
 }
@@ -59,7 +59,8 @@ function getTemplateHtml(name) {
   return found.html;
 }
 
-function saveTemplate(name, html) {
+/** oldName = template yang sedang diedit; kosong = template baru. */
+function saveTemplate(name, html, oldName) {
   name = String(name || "").trim();
   if (!name) throw new Error("Nama template wajib diisi.");
   var sheet = templateSheet_();
@@ -68,10 +69,16 @@ function saveTemplate(name, html) {
   for (var i = 0; i < html.length; i += 45000) cells.push("|" + html.slice(i, i + 45000));
   // Checked before clearing, so a too-large save never wipes the old version.
   if (cells.length > sheet.getMaxColumns()) throw new Error("Template terlalu besar. Pakai gambar dari URL.");
-  var found = findTemplate_(name);
-  var row = found ? found.row : sheet.getLastRow() + 1;
-  if (found) sheet.getRange(row, 1, 1, sheet.getMaxColumns()).clearContent();
+  var row = templateRow(templateRows_(), name, oldName) || sheet.getLastRow() + 1;
+  if (row <= sheet.getLastRow()) sheet.getRange(row, 1, 1, sheet.getMaxColumns()).clearContent();
   sheet.getRange(row, 1, 1, cells.length).setValues([cells]);
+  return listTemplates_();
+}
+
+function deleteTemplate(name) {
+  var found = findTemplate_(name);
+  if (!found) throw new Error("Template '" + name + "' tidak ditemukan.");
+  templateSheet_().deleteRow(found.row);
   return listTemplates_();
 }
 
@@ -130,6 +137,14 @@ function runScheduled() {
 }
 
 // ---------- pure helpers (dites di tests/code.test.mjs) ----------
+
+/** Baris yang ditimpa (0 = baris baru). Menolak nama yang dipakai template lain. */
+function templateRow(templates, name, oldName) {
+  var byName = function (n) { return templates.filter(function (t) { return t.name === n; })[0]; };
+  if (name !== oldName && byName(name)) throw new Error("Nama '" + name + "' sudah dipakai template lain.");
+  var old = oldName ? byName(oldName) : null;
+  return old ? old.row : 0;
+}
 
 /** Pilih baris yang akan diproses. rows = data tanpa header; filter = {col, value} opsional. */
 function selectRows(headers, rows, emailCol, resend, filter) {
@@ -369,7 +384,7 @@ function setSchedule_(cfg, at) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    selectRows: selectRows, fillTemplate: fillTemplate, extractDataImages: extractDataImages,
+    templateRow: templateRow, selectRows: selectRows, fillTemplate: fillTemplate, extractDataImages: extractDataImages,
     htmlToText: htmlToText, driveIds: driveIds,
   };
 }

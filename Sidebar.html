@@ -17,8 +17,9 @@
   .tabs { display: inline-flex; background: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 8px 30px rgba(30,58,123,.1); }
   .tabs button { border: 0; border-radius: 999px; background: none; color: #2c4f9e; padding: 9px 22px; }
   .tabs button.active { background: linear-gradient(90deg,#2c4f9e,#1e3a7b); color: #fff; box-shadow: 0 6px 16px rgba(44,79,158,.35); }
-  #main, #editor, #msg { max-width: 540px; margin: 0 auto; }
-  .grid { display: grid; gap: 18px; }
+  #main, #editor, #msg { max-width: 1000px; margin: 0 auto; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; align-items: start; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
   .head { display: flex; justify-content: space-between; margin-bottom: 7px; color: #2c4f9e; font-weight: 600; font-size: 14px; }
   a { color: #2c4f9e; cursor: pointer; font-weight: 600; text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -36,7 +37,7 @@
   #msg { white-space: pre-line; margin-top: 14px; text-align: center; }
   .err { color: #b91c1c; }
   .ok { color: #047857; }
-  #editor iframe { width: 100%; height: 360px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; margin: 10px 0 0; }
+  #editor iframe { width: 100%; height: 480px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; margin: 10px 0 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -75,7 +76,7 @@
       <input type="text" id="subject" placeholder="Halo {{ name }}">
     </div>
     <div>
-      <div class="head"><label for="template">Body Template</label><span><a href="#" id="newTpl">New</a> | <a href="#" id="editTpl">Edit</a></span></div>
+      <div class="head"><label for="template">Body Template</label><span><a href="#" id="newTpl">New</a> | <a href="#" id="editTpl">Edit</a> | <a href="#" id="deleteTpl">Delete</a></span></div>
       <select id="template"></select>
     </div>
     <div>
@@ -136,6 +137,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments"];
   var sheetId;
+  var editingName = "";
 
   function busy(on) { document.querySelectorAll("button").forEach(function (b) { b.disabled = on; }); }
   function show(text, kind) { $("msg").textContent = text || ""; $("msg").className = kind || ""; }
@@ -198,6 +200,7 @@
       body.style.minHeight = "95vh";
     };
     $("body").srcdoc = '<body style="font-family:Arial,sans-serif">' + html + "</body>";
+    editingName = name;
     $("tplName").value = name;
     $("main").hidden = true;
     $("editor").hidden = false;
@@ -220,6 +223,13 @@
     if (v.indexOf("saved:") !== 0) return show("Draft Gmail diedit langsung di Gmail. Klik New untuk template Bablast.", "err");
     call("getTemplateHtml", [v.slice(6)], function (html) { openEditor(v.slice(6), html); });
   });
+  link("deleteTpl", function () {
+    var v = $("template").value;
+    if (v.indexOf("saved:") !== 0) return show("Hanya template Bablast yang bisa dihapus di sini. Draft dihapus di Gmail.", "err");
+    var name = v.slice(6);
+    if (!confirm("Hapus template '" + name + "'? Tidak bisa dibatalkan, dan jadwal yang memakainya akan gagal.")) return;
+    call("deleteTemplate", [name], function (t) { fillTemplates(t); show("Template dihapus.", "ok"); });
+  });
   link("backBtn", closeEditor);
   link("tabMerge", closeEditor);
   // Ignored while already editing, so a second click can't wipe unsaved text.
@@ -229,7 +239,7 @@
   });
   link("saveTpl", function () {
     var name = $("tplName").value.trim();
-    call("saveTemplate", [name, $("body").contentDocument.body.innerHTML], function (t) {
+    call("saveTemplate", [name, $("body").contentDocument.body.innerHTML, editingName], function (t) {
       fillTemplates(t, "saved:" + name);
       closeEditor();
       show("Template tersimpan.", "ok");
