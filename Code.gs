@@ -19,7 +19,7 @@ function onOpen() {
 function showDialog() {
   var name = SpreadsheetApp.getActiveSheet().getName();
   SpreadsheetApp.getUi().showModalDialog(
-    HtmlService.createHtmlOutputFromFile("Sidebar").setWidth(760).setHeight(640),
+    HtmlService.createHtmlOutputFromFile("Sidebar").setWidth(820).setHeight(650),
     "Bablast: Mail Merge dari '" + name + "'",
   );
 }

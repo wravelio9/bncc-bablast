@@ -2,32 +2,57 @@
 <html>
 <head>
 <base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 4px 8px; font-size: 13px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 36px; }
-  .head { display: flex; justify-content: space-between; margin-bottom: 5px; color: #5f6368; }
-  a { color: #1a46c4; cursor: pointer; }
-  input[type=text], input[type=datetime-local], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; background: #fff; }
-  input:focus, select:focus, textarea:focus { outline: 2px solid #4a7cf0; outline-offset: -1px; }
-  .extra { margin-top: 6px; }
-  .links { border-top: 1px solid #e2e8f0; margin-top: 18px; padding-top: 12px; display: flex; gap: 14px; }
-  .panel { margin-top: 12px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: #f8fafc; color: #1e3a7b; margin: 0; padding: 12px 24px 24px; font-size: 13px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; }
+  .chip { background: #fff; border-radius: 999px; box-shadow: 0 8px 30px rgba(30,58,123,.08); padding: 6px 22px; }
+  .logo { font-family: Pacifico, cursive; font-size: 20px; color: #2c4f9e; }
+  #quota { color: #2c4f9e; font-weight: 500; padding: 10px 22px; }
+  .hero { text-align: center; margin: 14px 0 22px; }
+  .badge { display: inline-block; border: 2px solid #2c4f9e; border-radius: 999px; padding: 5px 18px; font-weight: 500; }
+  h1 { font-size: 36px; line-height: 1.15; font-weight: 800; margin: 14px 0 18px; text-shadow: 0 6px 12px rgba(30,58,123,.18); }
+  h1 span { color: #2c4f9e; }
+  .tabs { display: inline-flex; background: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 8px 30px rgba(30,58,123,.1); }
+  .tabs button { border: 0; border-radius: 999px; background: none; color: #2c4f9e; padding: 9px 22px; }
+  .tabs button.active { background: linear-gradient(90deg,#2c4f9e,#1e3a7b); color: #fff; box-shadow: 0 6px 16px rgba(44,79,158,.35); }
+  #main, #editor, #msg { max-width: 540px; margin: 0 auto; }
+  .grid { display: grid; gap: 18px; }
+  .head { display: flex; justify-content: space-between; margin-bottom: 7px; color: #2c4f9e; font-weight: 600; font-size: 14px; }
+  a { color: #2c4f9e; cursor: pointer; font-weight: 600; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  input[type=text], input[type=datetime-local], select, textarea { width: 100%; padding: 13px 16px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; color: #1e293b; background: #f9fbfc; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #2c4f9e; box-shadow: 0 0 0 3px rgba(44,79,158,.15); }
+  .extra { margin-top: 8px; }
+  .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 22px; }
+  .panel { margin-top: 14px; padding: 14px; background: #fff; border-radius: 14px; box-shadow: 0 8px 30px rgba(30,58,123,.08); }
   .row { display: flex; gap: 8px; align-items: center; }
-  .hint { color: #64748b; font-size: 11px; margin-top: 4px; }
-  .actions { display: flex; gap: 14px; margin-top: 18px; }
-  button { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f1f3f4; font-weight: bold; cursor: pointer; white-space: nowrap; }
-  .row button { flex: 0 0 auto; }
-  .primary { background: #4a7cf0; border-color: #3b6ad8; color: #fff; }
+  .hint { color: #64748b; font-size: 11px; margin-top: 6px; }
+  .actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 12px; margin-top: 24px; }
+  button { padding: 11px 20px; border: 1px solid rgba(44,79,158,.3); border-radius: 10px; background: #fff; color: #2c4f9e; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .actions .primary { grid-column: 1 / -1; justify-self: center; min-width: 200px; background: #2c4f9e; border-color: #2c4f9e; color: #fff; padding: 14px; box-shadow: 0 8px 20px rgba(44,79,158,.25); }
   button:disabled { opacity: .5; cursor: default; }
-  #msg { white-space: pre-line; margin-top: 12px; }
+  #msg { white-space: pre-line; margin-top: 14px; text-align: center; }
   .err { color: #b91c1c; }
   .ok { color: #047857; }
-  #editor iframe { width: 100%; height: 430px; border: 1px solid #cbd5e1; border-radius: 4px; margin: 10px 0 0; }
+  #editor iframe { width: 100%; height: 360px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; margin: 10px 0 0; }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
+<div class="nav">
+  <div class="chip logo">bablast</div>
+  <div class="chip" id="quota"></div>
+</div>
+<div class="hero">
+  <span class="badge">⚡ Finish in a secs!</span>
+  <h1>Reach Everyone<br><span>Fast and Easy.</span></h1>
+  <div class="tabs">
+    <button type="button" class="active" id="tabMerge">✉ Mail Merge</button>
+    <button type="button" id="tabTemplate">✎ Template</button>
+  </div>
+</div>
 <div id="main">
   <div class="grid">
     <div>
@@ -55,7 +80,6 @@
     </div>
     <div>
       <div class="head"><label class="row"><input type="checkbox" id="resend"> Kirim ulang baris SENT / DRAFT</label></div>
-      <div class="hint" id="quota"></div>
     </div>
   </div>
 
@@ -177,9 +201,14 @@
     $("tplName").value = name;
     $("main").hidden = true;
     $("editor").hidden = false;
+    setTab(true);
     show("");
   }
-  function closeEditor() { $("editor").hidden = true; $("main").hidden = false; }
+  function closeEditor() { $("editor").hidden = true; $("main").hidden = false; setTab(false); }
+  function setTab(editing) {
+    $("tabTemplate").classList.toggle("active", editing);
+    $("tabMerge").classList.toggle("active", !editing);
+  }
   function link(id, fn) { $(id).onclick = function (e) { e.preventDefault(); fn(); }; }
 
   document.querySelectorAll("[data-toggle]").forEach(function (a) {
@@ -192,6 +221,12 @@
     call("getTemplateHtml", [v.slice(6)], function (html) { openEditor(v.slice(6), html); });
   });
   link("backBtn", closeEditor);
+  link("tabMerge", closeEditor);
+  // Ignored while already editing, so a second click can't wipe unsaved text.
+  link("tabTemplate", function () {
+    if (!$("editor").hidden) return;
+    $($("template").value.indexOf("saved:") === 0 ? "editTpl" : "newTpl").click();
+  });
   link("saveTpl", function () {
     var name = $("tplName").value.trim();
     call("saveTemplate", [name, $("body").contentDocument.body.innerHTML], function (t) {
