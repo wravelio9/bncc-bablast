@@ -1,6 +1,8 @@
-# Bablast — versi Google Sheets
+# Bablast: Automated Blast Tools by BNCC
 
-Versi Google Sheets dari Bablast. Tidak butuh server, SMTP, atau service account. Email dikirim dari akun Gmail yang sedang login.
+Develop by: Wilson as FAVE Staff 38
+
+Bablast adalah mail merge yang berjalan langsung di Google Sheets. Tidak butuh server, SMTP, atau service account. Email dikirim dari akun Gmail yang sedang login.
 
 ## Cara pasang (±3 menit)
 
@@ -51,12 +53,12 @@ Template Bablast disimpan di tab tersembunyi `_bablast_templates`, jadi dipakai 
 | Penerima per hari | 100 | 1.500 |
 | Lama 1 kali jalan | 6 menit | 6 menit |
 
-Script berhenti sendiri sebelum 6 menit atau saat kuota habis. Klik **Kirim Semua** lagi untuk melanjutkan, karena baris yang sudah `SENT` tidak dikirim ulang.
+Script berhenti sendiri sebelum 6 menit atau saat kuota habis. Klik **Merge Emails** lagi untuk melanjutkan, karena baris yang sudah `SENT` tidak dikirim ulang.
 
-Versi ini **hanya bisa mengirim dari Gmail atau Google Workspace**. Untuk Outlook, gunakan versi web (Next.js) di folder utama.
+Bablast **hanya bisa mengirim dari Gmail atau Google Workspace**.
 
 ## Test
 
 ```
-node --test sheets-addon/tests/code.test.mjs
+node --test tests/code.test.mjs
 ```
