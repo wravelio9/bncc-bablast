@@ -10,7 +10,9 @@ vm.runInNewContext(src, { module: mod });
 // JSON round-trip: objects from the vm realm fail strict deepEqual otherwise
 const plain = (fn) => (...a) => JSON.parse(JSON.stringify(fn(...a)));
 const selectRows = plain(mod.exports.selectRows);
-const { fillTemplate } = mod.exports;
+const extractDataImages = plain(mod.exports.extractDataImages);
+const driveIds = plain(mod.exports.driveIds);
+const { fillTemplate, htmlToText } = mod.exports;
 
 test("selectRows skips sent/unsub, flags invalid and duplicates", () => {
   const headers = ["email", "name", "status"];
@@ -39,4 +41,24 @@ test("fillTemplate replaces vars, escapes HTML, rejects unknown", () => {
   assert.equal(fillTemplate("<b>{{ name }}</b>", row, true), "<b>&lt;Andi &amp; Co&gt;</b>");
   assert.equal(fillTemplate("{{&nbsp;nama lengkap&nbsp;}}", row, true), "Andi");
   assert.throws(() => fillTemplate("{{ umur }}", row, false), /umur/);
+});
+
+test("selectRows applies filter and skips DRAFT unless resend", () => {
+  const headers = ["email", "tier", "status"];
+  const rows = [["a@x.com", "Gold", ""], ["b@x.com", "silver", ""], ["c@x.com", "gold", "DRAFT"]];
+  const filter = { col: "tier", value: "gold" };
+  assert.deepEqual(selectRows(headers, rows, "email", false, filter).jobs, [0]);
+  assert.deepEqual(selectRows(headers, rows, "email", true, filter).jobs, [0, 2]);
+  assert.throws(() => selectRows(headers, rows, "email", false, { col: "x" }), /filter/);
+});
+
+test("extractDataImages, htmlToText, driveIds", () => {
+  const r = extractDataImages('<img src="data:image/png;base64,AAAA"><img src="https://x/y.png">');
+  assert.equal(r.html, '<img src="cid:img0"><img src="https://x/y.png">');
+  assert.deepEqual(r.images, [{ cid: "img0", type: "image/png", data: "AAAA" }]);
+  assert.equal(htmlToText('<p>Hi &amp; bye</p><a href="https://x.com">link</a>'), "Hi & bye\nlink (https://x.com)");
+  const id = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+  assert.deepEqual(driveIds(`https://drive.google.com/file/d/${id}/view?usp=sharing\n\n${id}`), [id, id]);
+  assert.deepEqual(driveIds(""), []);
+  assert.throws(() => driveIds("bukan link"), /tidak valid/);
 });

@@ -4,118 +4,224 @@
 <base target="_top">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: #f8fafc; color: #1e3a7b; margin: 0; padding: 14px; font-size: 13px; }
-  h1 { font-size: 20px; margin: 0 0 2px; text-align: center; }
-  .sub { text-align: center; color: #64748b; font-size: 12px; margin-bottom: 14px; }
-  .card { background: #fff; border-radius: 18px; padding: 14px; margin-bottom: 12px; box-shadow: 0 8px 30px rgba(30,58,123,.07); }
-  label { display: block; font-weight: 600; color: #2c4f9e; margin: 10px 0 5px; }
-  label:first-child { margin-top: 0; }
-  select, input[type=text] { width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: #1e293b; font-size: 13px; }
-  select:focus, input:focus { outline: none; border-color: #2c4f9e; box-shadow: 0 0 0 3px rgba(44,79,158,.15); }
-  .row { display: flex; gap: 6px; align-items: center; }
+  body { font-family: Arial, sans-serif; color: #1e293b; margin: 0; padding: 4px 8px; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 36px; }
+  .head { display: flex; justify-content: space-between; margin-bottom: 5px; color: #5f6368; }
+  a { color: #1a46c4; cursor: pointer; }
+  input[type=text], input[type=datetime-local], select, textarea { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 4px; font: inherit; background: #fff; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #4a7cf0; outline-offset: -1px; }
+  .extra { margin-top: 6px; }
+  .links { border-top: 1px solid #e2e8f0; margin-top: 18px; padding-top: 12px; display: flex; gap: 14px; }
+  .panel { margin-top: 12px; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
+  .row { display: flex; gap: 8px; align-items: center; }
   .hint { color: #64748b; font-size: 11px; margin-top: 4px; }
-  .check { display: flex; gap: 6px; align-items: center; font-weight: 400; color: #334155; margin-top: 12px; }
-  button { border: 0; border-radius: 12px; padding: 10px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .actions { display: flex; gap: 14px; margin-top: 18px; }
+  button { flex: 1; padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 4px; background: #f1f3f4; font-weight: bold; cursor: pointer; white-space: nowrap; }
+  .row button { flex: 0 0 auto; }
+  .primary { background: #4a7cf0; border-color: #3b6ad8; color: #fff; }
   button:disabled { opacity: .5; cursor: default; }
-  .primary { background: linear-gradient(90deg,#1e3a7b,#2c4f9e); color: #fff; width: 100%; box-shadow: 0 8px 20px rgba(44,79,158,.25); }
-  .outline { background: #fff; color: #2c4f9e; border: 1px solid rgba(44,79,158,.3); flex: 1; }
-  .icon { background: #fff; color: #2c4f9e; border: 1px solid rgba(44,79,158,.3); padding: 9px 11px; }
-  .actions { display: flex; gap: 8px; margin-bottom: 8px; }
-  .msg { border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; white-space: pre-line; }
-  .msg.err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-  .msg.ok { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .stat { background: rgba(44,79,158,.05); border-radius: 12px; padding: 8px; }
-  .stat b { display: block; font-size: 17px; }
-  .quota { text-align: center; color: #64748b; font-size: 11px; }
+  #msg { white-space: pre-line; margin-top: 12px; }
+  .err { color: #b91c1c; }
+  .ok { color: #047857; }
+  #editor iframe { width: 100%; height: 430px; border: 1px solid #cbd5e1; border-radius: 4px; margin: 10px 0 0; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
-  <h1>Bablast</h1>
-  <div class="sub" id="sheetInfo">Memuat...</div>
-  <div id="msg"></div>
-
-  <div class="card">
-    <label for="draft">Template (draft Gmail)</label>
-    <div class="row">
-      <select id="draft"></select>
-      <button class="icon" id="reload" title="Muat ulang draft">⟳</button>
+<div id="main">
+  <div class="grid">
+    <div>
+      <div class="head"><label for="from">From Email Account</label></div>
+      <select id="from"></select>
     </div>
-    <div class="hint">Tulis email di Gmail sebagai draft: paste isi berformat, tambah gambar &amp; lampiran PDF. Pakai {{ nama_kolom }} untuk personalisasi.</div>
+    <div>
+      <div class="head"><label for="fromName">From Display Name</label><a href="#" data-toggle="replyTo">Reply-to</a></div>
+      <input type="text" id="fromName">
+      <input type="text" id="replyTo" class="extra" placeholder="Reply-to" aria-label="Reply-to" hidden>
+    </div>
+    <div>
+      <div class="head"><label for="emailCol">Email To (kolom)</label><span><a href="#" data-toggle="cc">Cc</a> <a href="#" data-toggle="bcc">Bcc</a></span></div>
+      <select id="emailCol"></select>
+      <input type="text" id="cc" class="extra" placeholder="Cc: email atau {{ kolom }}" aria-label="Cc" hidden>
+      <input type="text" id="bcc" class="extra" placeholder="Bcc: email atau {{ kolom }}" aria-label="Bcc" hidden>
+    </div>
+    <div>
+      <div class="head"><label for="subject">Subject</label></div>
+      <input type="text" id="subject" placeholder="Halo {{ name }}">
+    </div>
+    <div>
+      <div class="head"><label for="template">Body Template</label><span><a href="#" id="newTpl">New</a> | <a href="#" id="editTpl">Edit</a></span></div>
+      <select id="template"></select>
+    </div>
+    <div>
+      <div class="head"><label class="row"><input type="checkbox" id="resend"> Kirim ulang baris SENT / DRAFT</label></div>
+      <div class="hint" id="quota"></div>
+    </div>
+  </div>
 
-    <label for="emailCol">Kolom email</label>
-    <select id="emailCol"></select>
+  <div class="links">
+    <a href="#" data-toggle="filterPanel">Filter Rows to Merge</a> |
+    <a href="#" data-toggle="attachPanel">Attachments</a> |
+    <a href="#" data-toggle="schedulePanel">Schedule</a> |
+    <a href="#" id="reset">Reset</a>
+  </div>
 
-    <label for="senderName">Nama pengirim</label>
-    <input type="text" id="senderName" placeholder="BNCC">
-
-    <label class="check"><input type="checkbox" id="resend"> Kirim ulang baris yang sudah SENT</label>
+  <div class="panel" id="filterPanel" hidden>
+    <div class="row">
+      <span>Hanya baris dengan</span>
+      <select id="filterCol" aria-label="Kolom filter"></select>
+      <span>=</span>
+      <input type="text" id="filterValue" aria-label="Nilai filter">
+    </div>
+  </div>
+  <div class="panel" id="attachPanel" hidden>
+    <textarea id="attachments" rows="3" aria-label="Link file Drive" placeholder="Paste link file Google Drive, satu per baris"></textarea>
+    <div class="hint">Upload PDF ke Google Drive, lalu paste link-nya di sini. Maks. total 24 MB.</div>
+  </div>
+  <div class="panel" id="schedulePanel" hidden>
+    <div class="row">
+      <input type="datetime-local" id="at" aria-label="Waktu kirim">
+      <button id="scheduleBtn">Jadwalkan</button>
+      <button id="cancelBtn">Batalkan jadwal</button>
+    </div>
+    <div class="hint" id="scheduled"></div>
   </div>
 
   <div class="actions">
-    <button class="outline" id="checkBtn">Cek</button>
-    <button class="outline" id="testBtn">Test ke saya</button>
+    <button class="primary" id="mergeBtn">Merge Emails</button>
+    <button id="draftBtn">Merge to Drafts</button>
+    <button id="testBtn">Send Test</button>
+    <button id="saveBtn">Save</button>
   </div>
-  <button class="primary" id="sendBtn">Kirim Semua</button>
+</div>
 
-  <div class="card" id="result" style="display:none; margin-top:12px"></div>
-  <div class="quota" id="quota"></div>
+<div id="editor" hidden>
+  <input type="text" id="tplName" placeholder="Nama template" aria-label="Nama template">
+  <!-- no allow-scripts: template HTML saved by another editor must not run code here -->
+  <iframe id="body" title="Isi email" sandbox="allow-same-origin"></iframe>
+  <div class="hint">Paste atau ketik isi email (format ikut terbawa). Variabel: <span id="vars"></span></div>
+  <div class="actions">
+    <button class="primary" id="saveTpl">Simpan Template</button>
+    <button id="backBtn">Kembali</button>
+  </div>
+</div>
+
+<div id="msg" role="status"></div>
 
 <script>
   var $ = function (id) { return document.getElementById(id); };
-  var buttons = ["checkBtn", "testBtn", "sendBtn", "reload"];
+  var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments"];
+  var sheetId;
 
-  function busy(on) { buttons.forEach(function (b) { $(b).disabled = on; }); }
-  function show(text, kind) { $("msg").innerHTML = text ? '<div class="msg ' + kind + '"></div>' : ""; if (text) $("msg").firstChild.textContent = text; }
-  function opts() {
-    return { draftId: $("draft").value, emailCol: $("emailCol").value, senderName: $("senderName").value.trim(), resend: $("resend").checked };
+  function busy(on) { document.querySelectorAll("button").forEach(function (b) { b.disabled = on; }); }
+  function show(text, kind) { $("msg").textContent = text || ""; $("msg").className = kind || ""; }
+  function call(fn, args, onOk) {
+    show("Memproses..."); busy(true);
+    var run = google.script.run
+      .withSuccessHandler(function (r) { busy(false); show(""); if (onOk) onOk(r); })
+      .withFailureHandler(function (e) { busy(false); show(e.message || String(e), "err"); });
+    run[fn].apply(run, args);
   }
-  function call(fn, arg, onOk) {
-    show(""); busy(true);
-    google.script.run
-      .withSuccessHandler(function (r) { busy(false); onOk(r); })
-      .withFailureHandler(function (e) { busy(false); show(e.message || String(e), "err"); })[fn](arg);
+  function config() {
+    var cfg = { sheetId: sheetId, resend: $("resend").checked, filter: { col: $("filterCol").value, value: $("filterValue").value } };
+    FIELDS.forEach(function (f) { cfg[f] = $(f).value.trim(); });
+    return cfg;
   }
-  function fillSelect(el, items, selected) {
-    el.innerHTML = "";
-    items.forEach(function (it) {
-      var o = document.createElement("option");
-      o.value = it.value; o.textContent = it.label; o.selected = it.value === selected;
-      el.appendChild(o);
+  function option(value, label) {
+    var o = document.createElement("option");
+    o.value = value; o.textContent = label;
+    return o;
+  }
+  function fill(id, items, selected) {
+    $(id).innerHTML = "";
+    items.forEach(function (it) { $(id).appendChild(option(it, it)); });
+    if (items.indexOf(selected) >= 0) $(id).value = selected;
+  }
+  function fillTemplates(t, selected) {
+    $("template").innerHTML = "";
+    [["Template Bablast", t.saved], ["Draft Gmail", t.drafts]].forEach(function (g) {
+      if (!g[1].length) return;
+      var group = document.createElement("optgroup");
+      group.label = g[0];
+      g[1].forEach(function (x) { group.appendChild(option(x.value, x.label)); });
+      $("template").appendChild(group);
     });
+    if (selected) $("template").value = selected;
   }
   function load() {
-    call("getInitData", undefined, function (d) {
-      $("sheetInfo").textContent = "Sheet aktif: " + d.sheetName;
-      fillSelect($("draft"), d.drafts.map(function (x) { return { value: x.id, label: x.subject }; }), $("draft").value);
-      var guess = d.headers.filter(function (h) { return /e-?mail/i.test(h); })[0];
-      fillSelect($("emailCol"), d.headers.map(function (h) { return { value: h, label: h }; }), $("emailCol").value || guess);
-      $("quota").textContent = "Sisa kuota kirim hari ini: " + d.quota + " email · akun " + d.me;
-      if (!d.drafts.length) show("Belum ada draft di Gmail. Buat draft dulu, lalu klik ⟳.", "err");
+    call("getInitData", [], function (d) {
+      var s = d.saved || {};
+      var filter = s.filter || {};
+      sheetId = d.sheetId;
+      fill("from", d.accounts, s.from);
+      fill("emailCol", d.headers, s.emailCol || d.headers.filter(function (h) { return /e-?mail/i.test(h); })[0]);
+      fill("filterCol", [""].concat(d.headers), filter.col);
+      fillTemplates(d.templates, s.template);
+      ["fromName", "replyTo", "cc", "bcc", "subject", "attachments"].forEach(function (f) { $(f).value = s[f] || ""; });
+      ["replyTo", "cc", "bcc"].forEach(function (f) { $(f).hidden = !s[f]; });
+      $("filterValue").value = filter.value || "";
+      $("resend").checked = !!s.resend;
+      $("vars").textContent = d.headers.map(function (h) { return "{{ " + h + " }}"; }).join("  ");
+      $("quota").textContent = "Sisa kuota hari ini: " + d.quota + " penerima";
+      $("scheduled").textContent = d.scheduledAt ? "Terjadwal: " + new Date(d.scheduledAt).toLocaleString("id-ID") : "Belum ada jadwal.";
     });
   }
-  function stat(label, n) { return '<div class="stat">' + label + "<b>" + n + "</b></div>"; }
 
-  $("reload").onclick = load;
-  $("checkBtn").onclick = function () {
-    call("checkRows", opts(), function (r) {
-      $("result").style.display = "";
-      $("result").innerHTML = '<div class="stats">' + stat("Total baris", r.total) + stat("Akan dikirim", r.eligible) +
-        stat("Dilewati (SENT/Unsub)", r.skippedSent + r.skippedUnsub) + stat("Invalid/Duplikat", r.invalid + r.duplicate) + "</div>";
-      $("quota").textContent = "Sisa kuota kirim hari ini: " + r.quota + " email";
-      if (r.eligible > r.quota) show("Baris yang akan dikirim melebihi sisa kuota hari ini (" + r.quota + "). Sisanya bisa dikirim besok.", "err");
+  function openEditor(name, html) {
+    $("body").onload = function () {
+      var body = $("body").contentDocument.body;
+      body.contentEditable = "true";
+      body.style.minHeight = "95vh";
+    };
+    $("body").srcdoc = '<body style="font-family:Arial,sans-serif">' + html + "</body>";
+    $("tplName").value = name;
+    $("main").hidden = true;
+    $("editor").hidden = false;
+    show("");
+  }
+  function closeEditor() { $("editor").hidden = true; $("main").hidden = false; }
+  function link(id, fn) { $(id).onclick = function (e) { e.preventDefault(); fn(); }; }
+
+  document.querySelectorAll("[data-toggle]").forEach(function (a) {
+    a.onclick = function (e) { e.preventDefault(); var el = $(a.dataset.toggle); el.hidden = !el.hidden; };
+  });
+  link("newTpl", function () { openEditor("", ""); });
+  link("editTpl", function () {
+    var v = $("template").value;
+    if (v.indexOf("saved:") !== 0) return show("Draft Gmail diedit langsung di Gmail. Klik New untuk template Bablast.", "err");
+    call("getTemplateHtml", [v.slice(6)], function (html) { openEditor(v.slice(6), html); });
+  });
+  link("backBtn", closeEditor);
+  link("saveTpl", function () {
+    var name = $("tplName").value.trim();
+    call("saveTemplate", [name, $("body").contentDocument.body.innerHTML], function (t) {
+      fillTemplates(t, "saved:" + name);
+      closeEditor();
+      show("Template tersimpan.", "ok");
     });
-  };
-  $("testBtn").onclick = function () { call("sendTest", opts(), function (m) { show(m, "ok"); }); };
-  $("sendBtn").onclick = function () {
-    if (!confirm("Kirim email ke semua baris yang lolos di sheet ini?")) return;
-    call("sendAll", opts(), function (r) {
-      var text = "Terkirim: " + r.ok + " · Gagal: " + r.fail;
-      if (r.remaining) text += "\nMasih " + r.remaining + " baris belum terkirim (batas waktu/kuota). Klik Kirim Semua lagi untuk lanjut.";
+  });
+
+  function merge(mode, question) {
+    if (!confirm(question)) return;
+    call("runMerge", [config(), mode], function (r) {
+      var text = (mode === "draft" ? "Draft dibuat: " : "Terkirim: ") + r.ok + " · Gagal: " + r.fail;
+      if (r.remaining) text += "\nMasih " + r.remaining + " baris tersisa (batas waktu/kuota). Jalankan lagi untuk lanjut.";
       if (r.errors.length) text += "\n" + r.errors.join("\n");
       show(text, r.fail ? "err" : "ok");
     });
-  };
+  }
+  link("mergeBtn", function () { merge("send", "Kirim email ke semua baris yang lolos?"); });
+  link("draftBtn", function () { merge("draft", "Buat draft untuk semua baris yang lolos?"); });
+  link("testBtn", function () { call("sendTest", [config()], function (m) { show(m, "ok"); }); });
+  link("saveBtn", function () { call("saveConfig", [config()], function () { show("Pengaturan tersimpan.", "ok"); }); });
+  link("reset", function () { if (confirm("Hapus pengaturan tersimpan untuk tab ini?")) call("resetConfig", [sheetId], load); });
+  link("scheduleBtn", function () {
+    var at = new Date($("at").value).getTime();
+    call("scheduleMerge", [config(), at], function (m) { $("scheduled").textContent = m; show(m, "ok"); });
+  });
+  link("cancelBtn", function () {
+    call("cancelSchedule", [], function () { $("scheduled").textContent = "Belum ada jadwal."; show("Jadwal dibatalkan.", "ok"); });
+  });
   load();
 </script>
 </body>

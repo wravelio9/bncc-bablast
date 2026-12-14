@@ -18,19 +18,31 @@ Versi Google Sheets dari Bablast. Tidak butuh server, SMTP, atau service account
    2. Pilih akun Google kamu.
    3. **Google hasn't verified this app** → klik **Advanced** → **Go to (nama project) (unsafe)**. Ini wajar karena script buatan sendiri.
    4. Centang **Select all** (kalau ada), lalu klik **Allow** / **Continue**.
-8. Klik **Bablast → Buka** sekali lagi. Sidebar muncul di sisi kanan.
+8. Klik **Bablast → Buka** sekali lagi. Dialog Mail Merge muncul di tengah layar.
 
 **Menu tidak muncul?** Pastikan editor Apps Script dibuka dari **Extensions** di Sheet itu (bukan dari script.google.com), semua file sudah di-Save, lalu refresh Sheet lagi.
 
 ## Cara pakai
 
-1. **Buat template di Gmail sebagai draft.** Tulis atau paste isi email berformat, tambahkan gambar dan lampiran PDF. Gunakan `{{ nama_kolom }}` di subject maupun isi, misalnya `Halo {{ name }}`.
-2. Di sidebar, pilih draft tersebut, kolom email, dan nama pengirim.
-3. **Cek**: menampilkan jumlah baris yang akan dikirim, dilewati, invalid, atau duplikat.
-4. **Test ke saya**: mengirim 1 email contoh, berisi data baris pertama, ke email kamu sendiri.
-5. **Kirim Semua**: mengirim ke semua baris yang lolos. Status ditulis ke kolom `status` dan `sent_at`, yang dibuat otomatis kalau belum ada.
+Buka tab berisi kontak (header di baris 1), lalu **Bablast → Buka**.
 
-Aturannya sama dengan versi web: baris berstatus `SENT` dilewati (kecuali opsi kirim ulang dicentang), baris `UNSUBSCRIBED` selalu dilewati, dan baris yang `FAILED` dicoba lagi.
+| Kontrol | Fungsi |
+|---|---|
+| From Email Account | Akun sendiri atau alias Gmail ("Send mail as") |
+| From Display Name / Reply-to | Nama pengirim dan alamat balasan |
+| Email To, Cc, Bcc | Kolom email penerima; Cc/Bcc bisa alamat tetap atau `{{ kolom }}` |
+| Subject | Boleh memakai `{{ kolom }}`. Boleh kosong kalau template-nya draft |
+| Body Template | **New** / **Edit** untuk template Bablast, atau pilih draft Gmail |
+| Filter Rows to Merge | Hanya proses baris dengan kolom = nilai tertentu |
+| Attachments | Paste link file Google Drive |
+| Schedule | Kirim otomatis pada waktu tertentu (satu jadwal per pengguna) |
+| Save / Reset | Simpan atau hapus pengaturan untuk tab ini |
+
+**Merge Emails** mengirim, **Merge to Drafts** hanya membuat draft, **Send Test** mengirim 1 contoh ke email kamu.
+
+Status ditulis ke kolom `status` (`SENT`, `DRAFT`, `FAILED`, `INVALID_EMAIL`, `DUPLICATE`) dan `sent_at`. Baris `SENT` dan `DRAFT` dilewati kecuali opsi kirim ulang dicentang. Baris `UNSUBSCRIBED` selalu dilewati.
+
+Template Bablast disimpan di tab tersembunyi `_bablast_templates`, jadi dipakai bersama semua editor sheet.
 
 ## Batasan Google
 
