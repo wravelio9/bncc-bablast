@@ -1,5 +1,5 @@
 /**
- * Email Blaster untuk Google Sheets.
+ * Bablast untuk Google Sheets.
  * Template = draft Gmail (subject, isi berformat, gambar inline, lampiran PDF).
  * Placeholder {{ nama_kolom }} di subject/isi diganti nilai kolom tiap baris.
  */
@@ -12,14 +12,14 @@ var MAX_RUN_MS = 5 * 60 * 1000;
 
 function onOpen() {
   SpreadsheetApp.getUi()
-    .createMenu("Email Blaster")
+    .createMenu("Bablast")
     .addItem("Buka", "showSidebar")
     .addToUi();
 }
 
 function showSidebar() {
   SpreadsheetApp.getUi().showSidebar(
-    HtmlService.createHtmlOutputFromFile("Sidebar").setTitle("Email Blaster"),
+    HtmlService.createHtmlOutputFromFile("Sidebar").setTitle("Bablast"),
   );
 }
 

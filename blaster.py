@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Email Blaster: Google Sheets (database) + HTML template (Jinja2) -> SMTP, paralel.
+Bablast: Google Sheets (database) + HTML template (Jinja2) -> SMTP, paralel.
 
 Contoh:
   python blaster.py --template template.html --subject "Halo {{ name }}" --dry-run

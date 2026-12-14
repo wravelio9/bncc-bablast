@@ -1,4 +1,4 @@
-# Email Blaster: Google Sheets + Template HTML 
+# Bablast: Google Sheets + Template HTML 
 
 Mengirim email massal yang dipersonalisasi. Datanya diambil dari Google Sheets, isinya dari template HTML. Pengiriman berjalan paralel lewat SMTP, dan status tiap baris otomatis ditulis kembali ke sheet.
 

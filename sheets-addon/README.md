@@ -1,6 +1,6 @@
-# Email Blaster — versi Google Sheets
+# Bablast — versi Google Sheets
 
-Versi Google Sheets dari email-blaster. Tidak butuh server, SMTP, atau service account. Email dikirim dari akun Gmail yang sedang login.
+Versi Google Sheets dari Bablast. Tidak butuh server, SMTP, atau service account. Email dikirim dari akun Gmail yang sedang login.
 
 ## Cara pasang (±3 menit)
 
@@ -12,13 +12,13 @@ Versi Google Sheets dari email-blaster. Tidak butuh server, SMTP, atau service a
    - `appsscript.json`: buka **Project Settings (⚙)**, centang *Show "appsscript.json" manifest file in editor*, buka file itu, lalu ganti isinya.
 4. Klik **Save** (ikon disket, atau Ctrl+S) untuk setiap file.
 5. **Pindah ke tab Google Sheet**, lalu **refresh halaman (F5)**. Tidak perlu klik Run atau Deploy.
-6. Tunggu 5–10 detik sampai menu **Email Blaster** muncul di baris menu atas, di sebelah **Help**.
-7. Klik **Email Blaster → Buka**. Pertama kali akan muncul permintaan izin:
+6. Tunggu 5–10 detik sampai menu **Bablast** muncul di baris menu atas, di sebelah **Help**.
+7. Klik **Bablast → Buka**. Pertama kali akan muncul permintaan izin:
    1. **Authorization required** → klik **OK** / **Continue**.
    2. Pilih akun Google kamu.
    3. **Google hasn't verified this app** → klik **Advanced** → **Go to (nama project) (unsafe)**. Ini wajar karena script buatan sendiri.
    4. Centang **Select all** (kalau ada), lalu klik **Allow** / **Continue**.
-8. Klik **Email Blaster → Buka** sekali lagi. Sidebar muncul di sisi kanan.
+8. Klik **Bablast → Buka** sekali lagi. Sidebar muncul di sisi kanan.
 
 **Menu tidak muncul?** Pastikan editor Apps Script dibuka dari **Extensions** di Sheet itu (bukan dari script.google.com), semua file sudah di-Save, lalu refresh Sheet lagi.
 

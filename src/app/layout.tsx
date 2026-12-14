@@ -8,7 +8,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Email Blaster — Google Sheets & CSV",
+  title: "Bablast — Google Sheets & CSV",
   description: "Kirim email massal terpersonalisasi via SMTP dengan Next.js & TypeScript",
 };
 

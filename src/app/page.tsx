@@ -301,7 +301,7 @@ export default function HomePage() {
       <nav className="mb-10 flex flex-wrap items-center justify-between gap-4">
         <div className="rounded-full bg-white px-8 py-3 shadow-[0_10px_40px_rgba(30,58,123,0.08)]">
           <span className="text-2xl font-extrabold tracking-tight text-brand">
-            bncc<span className="text-brand-dark">.blast</span>
+            Ba<span className="text-brand-dark">blast</span>
           </span>
         </div>
 
