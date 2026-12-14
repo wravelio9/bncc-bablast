@@ -60,5 +60,6 @@ Bablast **hanya bisa mengirim dari Gmail atau Google Workspace**.
 ## Test
 
 ```
-node --test tests/code.test.mjs
+npm install
+npm test
 ```
