@@ -65,3 +65,66 @@ test("templateRow: update, rename, new, name clash", () => {
   expect(() => templateRow(t, "A", "")).toThrow(/sudah dipakai/);
   expect(() => templateRow(t, "A", "B")).toThrow(/sudah dipakai/);
 });
+
+// Runs the real Code.gs against fake Google services.
+function fakeGoogle({ table, onSend = () => {}, locked = false }) {
+  const props = {};
+  const sent = [];
+  const sheet = {
+    getSheetId: () => 1,
+    getDataRange: () => ({ getDisplayValues: () => table.map((r) => table[0].map((_, i) => String(r[i] ?? ""))) }),
+    getRange: (row, col) => ({ setValue: (v) => { table[row - 1][col - 1] = v; } }),
+  };
+  const context = {
+    console: { log() {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheets: () => [sheet] }), flush() {} },
+    LockService: { getDocumentLock: () => ({ tryLock: () => !locked, releaseLock() {} }) },
+    MailApp: { getRemainingDailyQuota: () => 100 },
+    Session: { getActiveUser: () => ({ getEmail: () => "me@x.com" }) },
+    PropertiesService: { getUserProperties: () => ({
+      getProperty: (k) => props[k] ?? null,
+      setProperty: (k, v) => { props[k] = v; },
+      deleteProperty: (k) => { delete props[k]; },
+    }) },
+    ScriptApp: {
+      getProjectTriggers: () => [],
+      newTrigger: () => ({ timeBased: () => ({ at: () => ({ create() {} }) }) }),
+    },
+    GmailApp: {
+      getDraft: () => ({ getMessage: () => ({ getBody: () => "<p>hi</p>", getSubject: () => "s", getAttachments: () => [] }) }),
+      sendEmail: (to, subject, text) => { sent.push({ to, subject, text }); onSend(to, table); },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(src, context);
+  return { context, props, sent };
+}
+
+const cfg = { sheetId: 1, emailCol: "email", template: "draft:d" };
+
+test("status follows its contact when rows move during a merge", () => {
+  const table = [["email"], ["a@x.com"], ["b@x.com"]];
+  let moved = false;
+  const { context, sent } = fakeGoogle({
+    table,
+    // A teammate inserts a row while the first email is going out.
+    onSend: () => { if (!moved) { moved = true; table.splice(1, 0, ["new@x.com"]); } },
+  });
+  context.runMerge(cfg, "send");
+  expect(sent.map((m) => m.to)).toEqual(["a@x.com", "b@x.com"]);
+  expect(table.slice(1).map((r) => [r[0], r[1]])).toEqual([["new@x.com", undefined], ["a@x.com", "SENT"], ["b@x.com", "SENT"]]);
+});
+
+test("a scheduled run is retried when busy and reported when it fails", () => {
+  const busy = fakeGoogle({ table: [["email"], ["a@x.com"]], locked: true });
+  busy.props.schedule = JSON.stringify({ cfg, at: 0 });
+  busy.context.runScheduled();
+  expect(JSON.parse(busy.props.schedule).cfg).toEqual(cfg);
+
+  const broken = fakeGoogle({ table: [["email"], ["a@x.com"]] });
+  broken.props.schedule = JSON.stringify({ cfg: { ...cfg, emailCol: "nope" }, at: 0 });
+  broken.context.runScheduled();
+  expect(broken.sent).toHaveLength(1);
+  expect(broken.sent[0].to).toBe("me@x.com");
+  expect(broken.sent[0].text).toMatch(/GAGAL.*nope/);
+});

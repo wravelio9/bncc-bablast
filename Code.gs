@@ -8,6 +8,7 @@ var STATUS_COL = "status";
 var SENT_AT_COL = "sent_at";
 var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 var TEMPLATE_SHEET = "_bablast_templates";
+var BUSY_MSG = "Merge lain sedang berjalan. Coba lagi sebentar.";
 var MAX_ATTACHMENT_BYTES = 24 * 1024 * 1024;
 // Apps Script stops a run at 6 minutes; stop early and continue later.
 var MAX_RUN_MS = 5 * 60 * 1000;
@@ -34,7 +35,9 @@ function getInitData() {
   var me = Session.getActiveUser().getEmail();
   var saved = PropertiesService.getDocumentProperties().getProperty("cfg_" + sheet.getSheetId());
   var schedule = PropertiesService.getUserProperties().getProperty("schedule");
+  var last = PropertiesService.getUserProperties().getProperty("last");
   return {
+    last: last ? JSON.parse(last) : null,
     sheetId: sheet.getSheetId(),
     headers: headers.map(function (h) { return h.trim(); }).filter(String),
     accounts: [me].concat(GmailApp.getAliases()),
@@ -49,7 +52,13 @@ function saveConfig(cfg) {
   PropertiesService.getDocumentProperties().setProperty("cfg_" + cfg.sheetId, JSON.stringify(cfg));
 }
 
+/** Isian terakhir From Display Name & Subject, per pengguna. */
+function rememberLast(last) {
+  PropertiesService.getUserProperties().setProperty("last", JSON.stringify(last));
+}
+
 function resetConfig(sheetId) {
+  PropertiesService.getUserProperties().deleteProperty("last");
   PropertiesService.getDocumentProperties().deleteProperty("cfg_" + sheetId);
 }
 
@@ -86,7 +95,7 @@ function deleteTemplate(name) {
 function runMerge(cfg, mode) {
   var lock = LockService.getDocumentLock();
   // Stops a manual run and a scheduled run from emailing the same rows twice.
-  if (!lock.tryLock(0)) throw new Error("Merge lain sedang berjalan. Coba lagi sebentar.");
+  if (!lock.tryLock(0)) throw new Error(BUSY_MSG);
   try {
     return merge_(cfg, mode);
   } finally {
@@ -130,10 +139,34 @@ function runScheduled() {
   if (!stored) return;
   var cfg = JSON.parse(stored).cfg;
   cancelSchedule();
-  var result = runMerge(cfg, "send");
-  console.log(JSON.stringify(result));
+  var result;
+  try {
+    result = runMerge(cfg, "send");
+  } catch (err) {
+    if (err.message === BUSY_MSG) reschedule_(cfg, 5 * 60 * 1000);
+    else notifyOwner_("Jadwal GAGAL, tidak dilanjutkan: " + err.message);
+    return;
+  }
   // Only auto-continue without "resend", otherwise it would loop over SENT rows forever.
-  if (result.timedOut && !cfg.resend) setSchedule_(cfg, Date.now() + 60 * 1000);
+  var again = result.remaining > 0 && !cfg.resend;
+  // Out of time: continue right away. Out of quota: try again tomorrow.
+  if (again) reschedule_(cfg, result.timedOut ? 60 * 1000 : 24 * 60 * 60 * 1000);
+  notifyOwner_("Terkirim: " + result.ok + ", gagal: " + result.fail + ", tersisa: " + result.remaining +
+    (again ? " (dijadwalkan lagi)" : "") + "\n" + result.errors.join("\n"));
+}
+
+function reschedule_(cfg, delayMs) {
+  // A schedule the user made while this run was going wins.
+  if (!PropertiesService.getUserProperties().getProperty("schedule")) setSchedule_(cfg, Date.now() + delayMs);
+}
+
+function notifyOwner_(text) {
+  console.log(text);
+  try {
+    GmailApp.sendEmail(Session.getActiveUser().getEmail(), "Bablast: hasil jadwal", text);
+  } catch (err) {
+    console.log("Notifikasi tidak terkirim: " + err.message); // e.g. quota used up
+  }
 }
 
 // ---------- pure helpers (dites di tests/code.test.mjs) ----------
@@ -168,6 +201,22 @@ function selectRows(headers, rows, emailCol, resend, filter) {
     out.jobs.push(i);
   });
   return out;
+}
+
+/**
+ * Index baris (tanpa header) milik email ini, atau -1. Baris bisa bergeser saat merge berjalan.
+ * strict = hanya terima posisi semula.
+ */
+function locateRow(rows, emailIdx, statusIdx, email, hint, strict) {
+  var want = String(email).trim().toLowerCase();
+  var matches = function (r) { return r && String(r[emailIdx] || "").trim().toLowerCase() === want; };
+  if (matches(rows[hint])) return hint;
+  if (strict) return -1;
+  for (var i = 0; i < rows.length; i++) {
+    var status = statusIdx < 0 ? "" : String(rows[i][statusIdx] || "").toUpperCase();
+    if (matches(rows[i]) && status !== "DUPLICATE" && status !== "UNSUBSCRIBED") return i;
+  }
+  return -1;
 }
 
 /** Ganti {{ kolom }}; escapeHtml=true untuk isi HTML. Kolom tak dikenal → error. */
@@ -225,11 +274,13 @@ function merge_(cfg, mode) {
   var data = readSheet_(sheet);
   var sel = selectRows(data.headers, data.rows, cfg.emailCol, cfg.resend, cfg.filter);
   var tpl = prepare_(cfg);
-  var statusCol = ensureColumn_(sheet, data.headers, STATUS_COL) + 1;
-  var sentAtCol = ensureColumn_(sheet, data.headers, SENT_AT_COL) + 1;
+  ensureColumn_(sheet, data.headers, STATUS_COL);
+  ensureColumn_(sheet, data.headers, SENT_AT_COL);
+  var emailIdx = data.headers.indexOf(cfg.emailCol);
+  var emailAt = function (i) { return data.rows[i][emailIdx]; };
 
-  sel.invalid.forEach(function (i) { sheet.getRange(i + 2, statusCol).setValue("INVALID_EMAIL"); });
-  sel.duplicate.forEach(function (i) { sheet.getRange(i + 2, statusCol).setValue("DUPLICATE"); });
+  sel.invalid.forEach(function (i) { markRow_(sheet, cfg.emailCol, emailAt(i), i, "INVALID_EMAIL", true); });
+  sel.duplicate.forEach(function (i) { markRow_(sheet, cfg.emailCol, emailAt(i), i, "DUPLICATE", true); });
 
   var ok = 0, fail = 0, k = 0, timedOut = false, errors = [];
   for (; k < sel.jobs.length; k++) {
@@ -237,18 +288,21 @@ function merge_(cfg, mode) {
     if (!draft && MailApp.getRemainingDailyQuota() < 1) break;
     var i = sel.jobs[k];
     var row = rowObject_(data.headers, data.rows[i]);
+    var status = draft ? "DRAFT" : "SENT";
     try {
       var mail = buildMail_(tpl, row, cfg);
       var to = row[cfg.emailCol].trim();
       if (draft) GmailApp.createDraft(to, mail.subject, mail.text, mail.options);
       else GmailApp.sendEmail(to, mail.subject, mail.text, mail.options);
-      sheet.getRange(i + 2, statusCol).setValue(draft ? "DRAFT" : "SENT");
-      if (!draft) sheet.getRange(i + 2, sentAtCol).setValue(new Date());
       ok++;
     } catch (err) {
-      sheet.getRange(i + 2, statusCol).setValue("FAILED: " + err.message);
+      status = "FAILED: " + err.message;
       errors.push("Baris " + (i + 2) + ": " + err.message);
       fail++;
+    }
+    // Outside the try: a failed status write must not relabel a sent email as FAILED (it would be resent).
+    if (!markRow_(sheet, cfg.emailCol, emailAt(i), i, status, false)) {
+      errors.unshift(emailAt(i) + ": " + status + ", tapi barisnya tidak ditemukan lagi untuk ditandai.");
     }
     SpreadsheetApp.flush();
   }
@@ -367,6 +421,20 @@ function rowObject_(headers, row) {
   var o = {};
   headers.forEach(function (h, i) { if (h) o[h] = row[i]; });
   return o;
+}
+
+/** Baca ulang sheet tepat sebelum menulis, karena baris/kolom bisa dipindah orang lain. */
+function markRow_(sheet, emailCol, email, hint, status, strict) {
+  var data = readSheet_(sheet);
+  var statusIdx = data.headers.indexOf(STATUS_COL);
+  var sentAtIdx = data.headers.indexOf(SENT_AT_COL);
+  var emailIdx = data.headers.indexOf(emailCol);
+  if (statusIdx < 0 || emailIdx < 0) throw new Error("Kolom status/email hilang saat merge berjalan. Merge dihentikan.");
+  var i = locateRow(data.rows, emailIdx, statusIdx, email, hint, strict);
+  if (i < 0) return false;
+  sheet.getRange(i + 2, statusIdx + 1).setValue(status);
+  if (status === "SENT" && sentAtIdx >= 0) sheet.getRange(i + 2, sentAtIdx + 1).setValue(new Date());
+  return true;
 }
 
 function ensureColumn_(sheet, headers, name) {

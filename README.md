@@ -37,8 +37,10 @@ Buka tab berisi kontak (header di baris 1), lalu **Bablast → Buka**.
 | Body Template | **New** / **Edit** / **Delete** untuk template Bablast, atau pilih draft Gmail |
 | Filter Rows to Merge | Hanya proses baris dengan kolom = nilai tertentu |
 | Attachments | Paste link file Google Drive |
-| Schedule | Kirim otomatis pada waktu tertentu (satu jadwal per pengguna) |
+| Schedule | Kirim otomatis pada waktu tertentu (satu jadwal per pengguna). Hasilnya dikirim ke email kamu; kalau kuota habis, sisanya dicoba lagi 24 jam kemudian |
 | Save / Reset | Simpan atau hapus pengaturan untuk tab ini |
+
+**From Display Name** dan **Subject** otomatis terisi dengan isian terakhir kamu (**Reset** menghapusnya).
 
 **Merge Emails** mengirim, **Merge to Drafts** hanya membuat draft, **Send Test** mengirim 1 contoh ke email kamu.
 

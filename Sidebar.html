@@ -185,7 +185,12 @@
       fillTemplates(d.templates, s.template);
       ["fromName", "replyTo", "cc", "bcc", "subject", "attachments"].forEach(function (f) { $(f).value = s[f] || ""; });
       ["replyTo", "cc", "bcc"].forEach(function (f) { $(f).hidden = !s[f]; });
+      // Last typed values win over the tab's saved settings.
+      if (d.last) { $("fromName").value = d.last.fromName; $("subject").value = d.last.subject; }
       $("filterValue").value = filter.value || "";
+      // An active filter or attachment must never be hidden from the sender.
+      $("filterPanel").hidden = !filter.col;
+      $("attachPanel").hidden = !s.attachments;
       $("resend").checked = !!s.resend;
       $("vars").textContent = d.headers.map(function (h) { return "{{ " + h + " }}"; }).join("  ");
       $("quota").textContent = "Sisa kuota hari ini: " + d.quota + " penerima";
@@ -266,6 +271,12 @@
   });
   link("cancelBtn", function () {
     call("cancelSchedule", [], function () { $("scheduled").textContent = "Belum ada jadwal."; show("Jadwal dibatalkan.", "ok"); });
+  });
+  ["fromName", "subject"].forEach(function (id) {
+    // Silent background save: no busy state, so it can't swallow the click that caused the blur.
+    $(id).onchange = function () {
+      google.script.run.rememberLast({ fromName: $("fromName").value, subject: $("subject").value });
+    };
   });
   load();
 </script>
