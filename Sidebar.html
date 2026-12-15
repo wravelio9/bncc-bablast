@@ -14,10 +14,11 @@
   body.wa { --c: #128c4a; --d: #0f3d26; --bg: #f6faf7; --input: #f9fcfa; }
   body.wa .email-only, body:not(.wa) .wa-only { display: none !important; }
   body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: var(--bg); color: var(--d); margin: 0; padding: 12px 24px 24px; font-size: 13px; }
-  .nav { display: flex; justify-content: space-between; align-items: center; }
+  .nav { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 42px; margin-bottom: 24px;}
   .chip { background: #fff; border-radius: 999px; box-shadow: 0 8px 30px color-mix(in srgb, var(--d) 8%, transparent); padding: 6px 22px; }
-  .logo { font-family: Pacifico, cursive; font-size: 20px; color: var(--c); }
-  #quota, #count { color: var(--c); font-weight: 500; padding: 10px 22px; }
+  .logo { font-family: Pacifico, cursive; font-size: 20px; color: var(--c); justify-self: start; }
+  .nav-end { justify-self: end; }
+  #quota, #count { justify-self: end; color: var(--c); font-weight: 500; padding: 10px 22px; }
   .hero { text-align: center; margin: 14px 0 22px; }
   .badge { display: inline-block; border: 2px solid var(--c); border-radius: 999px; padding: 5px 18px; font-weight: 500; }
   h1 { font-size: 36px; line-height: 1.15; font-weight: 800; margin: 14px 0 18px; text-shadow: 0 6px 12px color-mix(in srgb, var(--d) 18%, transparent); }
@@ -73,7 +74,7 @@
 <body>
 <div class="nav">
   <div class="chip logo">bablast</div>
-  <div class="tabs" role="group" aria-label="Kirim lewat" style="align-items: center;">
+  <div class="tabs" role="group" aria-label="Kirim lewat">
     <button type="button" class="active" id="chEmail">✉ Email</button>
     <button type="button" id="chWa">💬 WhatsApp</button>
     <span class="pill"></span>
