@@ -122,6 +122,28 @@ Bablast menambahkan kolom `status` dan `sent_at`.
 
 > **Berhenti berlangganan:** tulis `UNSUBSCRIBED` di kolom `status`. Nama kolomnya harus huruf kecil semua; kolom bernama `Status` tidak dibaca.
 
+## 8. Blast WhatsApp
+
+Pilih **💬 WhatsApp** di bagian atas dialog (warna berubah hijau). Satu kali blast hanya lewat satu jalur: Email atau WhatsApp.
+
+Apps Script tidak bisa mengirim WhatsApp sendiri, jadi Bablast membuat link `wa.me` untuk tiap kontak. Pesannya sudah terisi; kamu tinggal klik dan tekan **Send**. Tidak butuh API atau akun WhatsApp Business, dan nomormu tidak berisiko diblokir karena blast otomatis.
+
+1. Siapkan kolom nomor WA di Sheet (misalnya `hp`).
+2. Pilih **Nomor WA (kolom)**, lalu tulis **Pesan**. Variabel `{{ kolom }}` dan format WhatsApp (`*tebal*`, `_miring_`) bisa dipakai.
+3. Klik **Buat Daftar Link**.
+4. Klik **Buka WA** per baris, lalu tekan **Send** di WhatsApp.
+
+Format nomor yang diterima: `0812...`, `812...`, `+62 812...`, `62812...`. Nomor yang diawali `0` dianggap nomor Indonesia.
+
+| Status | Arti |
+|---|---|
+| `OPENED` | Link sudah diklik (belum tentu kamu menekan Send). Dilewati, kecuali **Buat ulang** dicentang |
+| `INVALID_PHONE` | Nomor tidak valid |
+
+`DUPLICATE` dan `UNSUBSCRIBED` berlaku sama seperti email. Attachments, Schedule, dan Send Test hanya ada di mode Email.
+
+> Kolom `status` dipakai bersama. Kalau satu tab dipakai untuk email **dan** WA, status terakhir menimpa yang sebelumnya: baris `OPENED` tidak dianggap `SENT` oleh email, begitu juga sebaliknya. Pakai tab terpisah per jalur.
+
 ## Batasan Google
 
 | | Gmail biasa | Google Workspace |

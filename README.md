@@ -17,6 +17,7 @@ Tidak butuh server, SMTP, atau service account.
 - Jadwal kirim otomatis
 - Filter baris yang dikirim
 - Status pengiriman ditulis di Sheet
+- Mode **WhatsApp**: pilih Email atau WhatsApp di atas dialog. Mode WA membuat link wa.me berisi pesan per kontak
 
 ## Dokumentasi
 

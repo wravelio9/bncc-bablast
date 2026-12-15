@@ -5,89 +5,136 @@
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing: border-box; }
-  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: #f8fafc; color: #1e3a7b; margin: 0; padding: 12px 24px 24px; font-size: 13px; }
+  /* Registered so the blue <-> green switch can fade instead of snapping. */
+  @property --c { syntax: "<color>"; inherits: true; initial-value: #2c4f9e; }
+  @property --d { syntax: "<color>"; inherits: true; initial-value: #1e3a7b; }
+  @property --bg { syntax: "<color>"; inherits: true; initial-value: #f8fafc; }
+  @property --input { syntax: "<color>"; inherits: true; initial-value: #f9fbfc; }
+  body { --c: #2c4f9e; --d: #1e3a7b; --bg: #f8fafc; --input: #f9fbfc; transition: --c .45s ease, --d .45s ease, --bg .45s ease, --input .45s ease; }
+  body.wa { --c: #128c4a; --d: #0f3d26; --bg: #f6faf7; --input: #f9fcfa; }
+  body.wa .email-only, body:not(.wa) .wa-only { display: none !important; }
+  body { font-family: "Plus Jakarta Sans", Arial, sans-serif; background: var(--bg); color: var(--d); margin: 0; padding: 12px 24px 24px; font-size: 13px; }
   .nav { display: flex; justify-content: space-between; align-items: center; }
-  .chip { background: #fff; border-radius: 999px; box-shadow: 0 8px 30px rgba(30,58,123,.08); padding: 6px 22px; }
-  .logo { font-family: Pacifico, cursive; font-size: 20px; color: #2c4f9e; }
-  #quota { color: #2c4f9e; font-weight: 500; padding: 10px 22px; }
+  .chip { background: #fff; border-radius: 999px; box-shadow: 0 8px 30px color-mix(in srgb, var(--d) 8%, transparent); padding: 6px 22px; }
+  .logo { font-family: Pacifico, cursive; font-size: 20px; color: var(--c); }
+  #quota, #count { color: var(--c); font-weight: 500; padding: 10px 22px; }
   .hero { text-align: center; margin: 14px 0 22px; }
-  .badge { display: inline-block; border: 2px solid #2c4f9e; border-radius: 999px; padding: 5px 18px; font-weight: 500; }
-  h1 { font-size: 36px; line-height: 1.15; font-weight: 800; margin: 14px 0 18px; text-shadow: 0 6px 12px rgba(30,58,123,.18); }
-  h1 span { color: #2c4f9e; }
-  .tabs { display: inline-flex; background: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 8px 30px rgba(30,58,123,.1); }
-  .tabs button { border: 0; border-radius: 999px; background: none; color: #2c4f9e; padding: 9px 22px; }
-  .tabs button.active { background: linear-gradient(90deg,#2c4f9e,#1e3a7b); color: #fff; box-shadow: 0 6px 16px rgba(44,79,158,.35); }
+  .badge { display: inline-block; border: 2px solid var(--c); border-radius: 999px; padding: 5px 18px; font-weight: 500; }
+  h1 { font-size: 36px; line-height: 1.15; font-weight: 800; margin: 14px 0 18px; text-shadow: 0 6px 12px color-mix(in srgb, var(--d) 18%, transparent); }
+  h1 span { color: var(--c); }
+  button:hover:not(:disabled) { border-color: var(--c); box-shadow: 0 4px 14px color-mix(in srgb, var(--c) 15%, transparent); }
+  button:active:not(:disabled) { transform: scale(.97); }
+  .tabs { position: relative; display: inline-flex; background: #fff; border-radius: 999px; padding: 6px; box-shadow: 0 8px 30px color-mix(in srgb, var(--d) 10%, transparent); }
+  .tabs button { position: relative; z-index: 1; border: 0; border-radius: 999px; background: none; color: var(--c); padding: 9px 22px; box-shadow: none; }
+  .tabs button.active { color: #fff; }
+  .tabs button:hover:not(:disabled), .tabs button:active:not(:disabled) { box-shadow: none; transform: none; }
+  /* One pill per tab group slides under the active button (placed by syncPills). */
+  .pill { position: absolute; top: 6px; bottom: 6px; left: 0; width: 0; border-radius: 999px; background: linear-gradient(90deg,var(--c),var(--d)); box-shadow: 0 6px 16px color-mix(in srgb, var(--c) 35%, transparent); }
+  .ready .pill { transition: transform .4s cubic-bezier(.3,.8,.25,1), width .4s cubic-bezier(.3,.8,.25,1); }
   #main, #editor, #msg { max-width: 1000px; margin: 0 auto; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; align-items: start; }
   @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
-  .head { display: flex; justify-content: space-between; margin-bottom: 7px; color: #2c4f9e; font-weight: 600; font-size: 14px; }
-  a { color: #2c4f9e; cursor: pointer; font-weight: 600; text-decoration: none; }
+  .head { display: flex; justify-content: space-between; margin-bottom: 7px; color: var(--c); font-weight: 600; font-size: 14px; }
+  a { color: var(--c); cursor: pointer; font-weight: 600; text-decoration: none; }
   a:hover { text-decoration: underline; }
-  input[type=text], input[type=datetime-local], select, textarea { width: 100%; padding: 13px 16px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; color: #1e293b; background: #f9fbfc; }
-  input:focus, select:focus, textarea:focus { outline: none; border-color: #2c4f9e; box-shadow: 0 0 0 3px rgba(44,79,158,.15); }
+  input[type=text], input[type=datetime-local], select, textarea { width: 100%; padding: 13px 16px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; color: #1e293b; background: var(--input); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 15%, transparent); }
   .extra { margin-top: 8px; }
-  .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; margin-top: 22px; }
-  .panel { margin-top: 14px; padding: 14px; background: #fff; border-radius: 14px; box-shadow: 0 8px 30px rgba(30,58,123,.08); }
+  .links { display: flex; flex-wrap: wrap; justify-content: center; margin-top: 22px; }
+  .links a + a::before { content: "·"; display: inline-block; margin: 0 14px; color: #94a3b8; }
+  .panel { margin-top: 14px; padding: 14px; background: #fff; border-radius: 14px; box-shadow: 0 8px 30px color-mix(in srgb, var(--d) 8%, transparent); }
   .row { display: flex; gap: 8px; align-items: center; }
   .hint { color: #64748b; font-size: 11px; margin-top: 6px; }
-  .actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 12px; margin-top: 24px; }
-  button { padding: 11px 20px; border: 1px solid rgba(44,79,158,.3); border-radius: 10px; background: #fff; color: #2c4f9e; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
-  .actions .primary { grid-column: 1 / -1; justify-self: center; min-width: 200px; background: #2c4f9e; border-color: #2c4f9e; color: #fff; padding: 14px; box-shadow: 0 8px 20px rgba(44,79,158,.25); }
+  .actions { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; align-items: center; gap: 12px; margin-top: 24px; }
+  body.wa .actions { grid-template-columns: auto auto; }
+  body.wa .actions .primary { grid-column: auto; }
+  /* .actions-template {display: table-row-group; grid-template-columns: repeat(3, auto); justify-content: center; gap: 12px; margin-top: 24px; } */
+  button { padding: 11px 20px; border: 1px solid color-mix(in srgb, var(--c) 30%, transparent); border-radius: 10px; background: #fff; color: var(--c); font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; transition: color .3s, background-color .2s, border-color .2s, box-shadow .2s, transform .15s, opacity .2s; }
+  input, select, textarea { transition: border-color .2s, box-shadow .2s, background-color .45s; }
+  .actions .primary { grid-column: 1 / -1; justify-self: center; min-width: 200px; background: var(--c); border-color: var(--c); color: #fff; padding: 14px; box-shadow: 0 8px 20px color-mix(in srgb, var(--c) 25%, transparent); }
   button:disabled { opacity: .5; cursor: default; }
   #msg { white-space: pre-line; margin-top: 14px; text-align: center; }
   .err { color: #b91c1c; }
   .ok { color: #047857; }
   #editor iframe { width: 100%; height: 480px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; margin: 10px 0 0; }
+  .full { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 8px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
+  td.text { white-space: pre-line; color: #334155; max-width: 520px; }
+  tr { transition: opacity .3s; }
+  tr.done { opacity: .45; }
+  .open { display: inline-block; padding: 7px 14px; border-radius: 8px; background: #25d366; color: #fff; transition: background-color .2s, transform .15s; }
+  .open:active { transform: scale(.96); }
+  .open:hover { text-decoration: none; background: #1ebe5b; }
   [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { *, .ready .pill { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
 <div class="nav">
   <div class="chip logo">bablast</div>
-  <div class="chip" id="quota"></div>
+  <div class="tabs" role="group" aria-label="Kirim lewat" style="align-items: center;">
+    <button type="button" class="active" id="chEmail">✉ Email</button>
+    <button type="button" id="chWa">💬 WhatsApp</button>
+    <span class="pill"></span>
+  </div>
+  <div class="chip email-only" id="quota"></div>
+  <div class="chip wa-only" id="count">Belum ada daftar</div>
 </div>
 <div class="hero">
   <span class="badge">⚡ Finish in a secs!</span>
-  <h1>Reach Everyone<br><span>Fast and Easy.</span></h1>
-  <div class="tabs">
+  <h1 class="email-only">Reach Everyone Fast and Easy.</h1>
+  <h1 class="wa-only">Reach Everyone via <span>WhatsApp</span>.</h1>
+  <div class="tabs email-only">
     <button type="button" class="active" id="tabMerge">✉ Mail Merge</button>
-    <button type="button" id="tabTemplate">✎ Template</button>
+    <button type="button" id= "tabTemplate">✎ Template</button>
+    <span class="pill"></span>
   </div>
 </div>
 <div id="main">
   <div class="grid">
-    <div>
+    <div class="email-only">
       <div class="head"><label for="from">From Email Account</label></div>
       <select id="from"></select>
     </div>
-    <div>
+    <div class="email-only">
       <div class="head"><label for="fromName">From Display Name</label><a href="#" data-toggle="replyTo">Reply-to</a></div>
       <input type="text" id="fromName">
       <input type="text" id="replyTo" class="extra" placeholder="Reply-to" aria-label="Reply-to" hidden>
     </div>
-    <div>
+    <div class="email-only">
       <div class="head"><label for="emailCol">Email To (kolom)</label><span><a href="#" data-toggle="cc">Cc</a> <a href="#" data-toggle="bcc">Bcc</a></span></div>
       <select id="emailCol"></select>
       <input type="text" id="cc" class="extra" placeholder="Cc: email atau {{ kolom }}" aria-label="Cc" hidden>
       <input type="text" id="bcc" class="extra" placeholder="Bcc: email atau {{ kolom }}" aria-label="Bcc" hidden>
     </div>
-    <div>
+    <div class="email-only">
       <div class="head"><label for="subject">Subject</label></div>
       <input type="text" id="subject" placeholder="Halo {{ name }}">
     </div>
-    <div>
+    <div class="email-only">
       <div class="head"><label for="template">Body Template</label><span><a href="#" id="newTpl">New</a> | <a href="#" id="editTpl">Edit</a> | <a href="#" id="deleteTpl">Delete</a></span></div>
       <select id="template"></select>
     </div>
+    <div class="wa-only">
+      <div class="head"><label for="phoneCol">Nomor WA (kolom)</label></div>
+      <select id="phoneCol"></select>
+      <div class="hint">0812..., 812..., +62 812..., atau 62812... Nomor 08 dianggap Indonesia (62).</div>
+    </div>
     <div>
-      <div class="head"><label class="row"><input type="checkbox" id="resend"> Kirim ulang baris SENT / DRAFT</label></div>
+      <div class="head"><label class="row"><input type="checkbox" id="resend"> <span class="email-only">Kirim ulang baris SENT / DRAFT</span><span class="wa-only">Buat ulang link untuk baris OPENED</span></label></div>
+    </div>
+    <div class="wa-only full">
+      <div class="head"><label for="message">Pesan</label></div>
+      <textarea id="message" rows="7" placeholder="Halo {{ name }}, ..."></textarea>
+      <div class="hint">Format WhatsApp: *tebal* _miring_ ~coret~. Variabel: <span id="waVars"></span></div>
     </div>
   </div>
 
   <div class="links">
-    <a href="#" data-toggle="filterPanel">Filter Rows to Merge</a> |
-    <a href="#" data-toggle="attachPanel">Attachments</a> |
-    <a href="#" data-toggle="schedulePanel">Schedule</a> |
+    <a href="#" data-toggle="filterPanel">Filter Rows</a>
+    <a href="#" class="email-only" data-toggle="attachPanel">Attachments</a>
+    <a href="#" class="email-only" data-toggle="schedulePanel">Schedule</a>
     <a href="#" id="reset">Reset</a>
   </div>
 
@@ -99,11 +146,11 @@
       <input type="text" id="filterValue" aria-label="Nilai filter">
     </div>
   </div>
-  <div class="panel" id="attachPanel" hidden>
+  <div class="panel email-only" id="attachPanel" hidden>
     <textarea id="attachments" rows="3" aria-label="Link file Drive" placeholder="Paste link file Google Drive, satu per baris"></textarea>
     <div class="hint">Upload PDF ke Google Drive, lalu paste link-nya di sini. Maks. total 24 MB.</div>
   </div>
-  <div class="panel" id="schedulePanel" hidden>
+  <div class="panel email-only" id="schedulePanel" hidden>
     <div class="row">
       <input type="datetime-local" id="at" aria-label="Waktu kirim">
       <button id="scheduleBtn">Jadwalkan</button>
@@ -113,10 +160,19 @@
   </div>
 
   <div class="actions">
-    <button class="primary" id="mergeBtn">Merge Emails</button>
-    <button id="draftBtn">Merge to Drafts</button>
-    <button id="testBtn">Send Test</button>
+    <button class="primary email-only" id="mergeBtn">Merge Emails</button>
+    <button class="primary wa-only" id="buildBtn">Buat Daftar Link</button>
+    <button class="email-only" id="draftBtn">Merge to Drafts</button>
+    <button class="email-only" id="testBtn">Send Test</button>
     <button id="saveBtn">Save</button>
+  </div>
+
+  <div class="panel wa-only" id="listPanel" hidden>
+    <div class="hint">Klik <b>Buka WA</b>, lalu tekan Send di WhatsApp. Baris ditandai <b>OPENED</b> saat link diklik.</div>
+    <table>
+      <thead><tr><th>Baris</th><th>Nomor</th><th>Pesan</th><th></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
   </div>
 </div>
 
@@ -135,7 +191,7 @@
 
 <script>
   var $ = function (id) { return document.getElementById(id); };
-  var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments"];
+  var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments", "phoneCol", "message"];
   var sheetId;
   var editingName = "";
 
@@ -149,8 +205,9 @@
     run[fn].apply(run, args);
   }
   function config() {
-    var cfg = { sheetId: sheetId, resend: $("resend").checked, filter: { col: $("filterCol").value, value: $("filterValue").value } };
+    var cfg = { sheetId: sheetId, channel: channel(), resend: $("resend").checked, filter: { col: $("filterCol").value, value: $("filterValue").value } };
     FIELDS.forEach(function (f) { cfg[f] = $(f).value.trim(); });
+    cfg.message = $("message").value; // keep the message's own leading/trailing lines
     return cfg;
   }
   function option(value, label) {
@@ -174,6 +231,26 @@
     });
     if (selected) $("template").value = selected;
   }
+  function channel() { return document.body.classList.contains("wa") ? "wa" : "email"; }
+  function appear(el) {
+    if (el.animate) el.animate([{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: "cubic-bezier(.3,.8,.25,1)" });
+  }
+  function syncPills() {
+    document.querySelectorAll(".tabs").forEach(function (t) {
+      var a = t.querySelector("button.active"), pill = t.querySelector(".pill");
+      if (!a || !a.offsetWidth) return; // group is hidden
+      pill.style.width = a.offsetWidth + "px";
+      pill.style.transform = "translateX(" + a.offsetLeft + "px)";
+    });
+  }
+  function setChannel(c) {
+    var changed = channel() !== (c === "wa" ? "wa" : "email");
+    document.body.classList.toggle("wa", c === "wa");
+    $("chWa").classList.toggle("active", c === "wa");
+    $("chEmail").classList.toggle("active", c !== "wa");
+    syncPills();
+    if (changed) document.querySelectorAll(".hero h1, .hero .tabs, #main").forEach(appear);
+  }
   function load() {
     call("getInitData", [], function (d) {
       var s = d.saved || {};
@@ -181,6 +258,11 @@
       sheetId = d.sheetId;
       fill("from", d.accounts, s.from);
       fill("emailCol", d.headers, s.emailCol || d.headers.filter(function (h) { return /e-?mail/i.test(h); })[0]);
+      fill("phoneCol", d.headers, s.phoneCol || d.headers.filter(function (h) { return /phone|hp|wa|whatsapp|telp|nomor/i.test(h); })[0]);
+      $("message").value = s.message || "";
+      setChannel(s.channel);
+      $("listPanel").hidden = true;
+      $("count").textContent = "Belum ada daftar";
       fill("filterCol", [""].concat(d.headers), filter.col);
       fillTemplates(d.templates, s.template);
       ["fromName", "replyTo", "cc", "bcc", "subject", "attachments"].forEach(function (f) { $(f).value = s[f] || ""; });
@@ -192,7 +274,7 @@
       $("filterPanel").hidden = !filter.col;
       $("attachPanel").hidden = !s.attachments;
       $("resend").checked = !!s.resend;
-      $("vars").textContent = d.headers.map(function (h) { return "{{ " + h + " }}"; }).join("  ");
+      $("vars").textContent = $("waVars").textContent = d.headers.map(function (h) { return "{{ " + h + " }}"; }).join("  ");
       $("quota").textContent = "Sisa kuota hari ini: " + d.quota + " penerima";
       $("scheduled").textContent = d.scheduledAt ? "Terjadwal: " + new Date(d.scheduledAt).toLocaleString("id-ID") : "Belum ada jadwal.";
     });
@@ -209,18 +291,58 @@
     $("tplName").value = name;
     $("main").hidden = true;
     $("editor").hidden = false;
+    appear($("editor"));
     setTab(true);
     show("");
   }
-  function closeEditor() { $("editor").hidden = true; $("main").hidden = false; setTab(false); }
+  function closeEditor() { $("editor").hidden = true; $("main").hidden = false; appear($("main")); setTab(false); }
   function setTab(editing) {
     $("tabTemplate").classList.toggle("active", editing);
     $("tabMerge").classList.toggle("active", !editing);
+    syncPills();
+  }
+  function cell(tr, text, cls) {
+    var td = document.createElement("td");
+    td.textContent = text;
+    if (cls) td.className = cls;
+    tr.appendChild(td);
+    return td;
+  }
+  function renderLinks(r, cfg) {
+    var left = r.links.length;
+    var counter = function () { $("count").textContent = left + " dari " + r.links.length + " belum dibuka"; };
+    $("list").innerHTML = "";
+    r.links.forEach(function (l) {
+      var tr = document.createElement("tr");
+      cell(tr, l.row + 2);
+      cell(tr, "+" + l.phone);
+      cell(tr, l.text, "text");
+      var a = document.createElement("a");
+      a.className = "open"; a.href = l.url; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Buka WA";
+      a.onclick = function () {
+        if (tr.className === "done") return;
+        tr.className = "done"; left--; counter();
+        google.script.run
+          .withFailureHandler(function (e) { show(e.message || String(e), "err"); })
+          .markOpened(cfg, l.raw, l.row);
+      };
+      cell(tr, "").appendChild(a);
+      $("list").appendChild(tr);
+    });
+    $("listPanel").hidden = false;
+    appear($("listPanel"));
+    counter();
+    var info = [];
+    if (r.skippedSent) info.push(r.skippedSent + " sudah OPENED");
+    if (r.skippedUnsub) info.push(r.skippedUnsub + " UNSUBSCRIBED");
+    if (r.invalid) info.push(r.invalid + " nomor tidak valid");
+    if (r.duplicate) info.push(r.duplicate + " duplikat");
+    show(r.links.length + " link siap." + (info.length ? " Dilewati: " + info.join(", ") + "." : ""), r.links.length ? "ok" : "err");
   }
   function link(id, fn) { $(id).onclick = function (e) { e.preventDefault(); fn(); }; }
 
   document.querySelectorAll("[data-toggle]").forEach(function (a) {
-    a.onclick = function (e) { e.preventDefault(); var el = $(a.dataset.toggle); el.hidden = !el.hidden; };
+    a.onclick = function (e) { e.preventDefault(); var el = $(a.dataset.toggle); el.hidden = !el.hidden; if (!el.hidden) appear(el); };
   });
   link("newTpl", function () { openEditor("", ""); });
   link("editTpl", function () {
@@ -236,6 +358,15 @@
     call("deleteTemplate", [name], function (t) { fillTemplates(t); show("Template dihapus.", "ok"); });
   });
   link("backBtn", closeEditor);
+  [["chEmail", "email"], ["chWa", "wa"]].forEach(function (c) {
+    link(c[0], function () {
+      // The template editor is email-only; switching away would hide unsaved text.
+      if (!$("editor").hidden) return show("Simpan template atau klik Kembali dulu.", "err");
+      setChannel(c[1]);
+      show("");
+    });
+  });
+  link("buildBtn", function () { var cfg = config(); call("buildLinks", [cfg], function (r) { renderLinks(r, cfg); }); });
   link("tabMerge", closeEditor);
   // Ignored while already editing, so a second click can't wipe unsaved text.
   link("tabTemplate", function () {
@@ -278,6 +409,11 @@
       google.script.run.rememberLast({ fromName: $("fromName").value, subject: $("subject").value });
     };
   });
+  syncPills();
+  // Pills are placed without animation first; web fonts change button widths once loaded.
+  if (document.fonts) document.fonts.ready.then(syncPills);
+  requestAnimationFrame(function () { requestAnimationFrame(function () { document.body.classList.add("ready"); }); });
+  window.addEventListener("resize", syncPills);
   load();
 </script>
 </body>
