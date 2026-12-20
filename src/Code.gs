@@ -15,6 +15,8 @@
   // Apps Script stops a run at 6 minutes; stop early and continue later.
   var MAX_RUN_MS = 5 * 60 * 1000;
   var OPENED = "OPENED";
+  var THREAD_COL = "thread_id";
+  var FOLLOW_STATES = ["FOLLOWED_UP", "REPLIED", "BOUNCED"];
   var COUNTRY_CODE = "62";
 
   function onOpen() {
@@ -204,6 +206,17 @@
     }
   }
 
+  /** Balas thread email awal untuk baris SENT yang belum dijawab. */
+  function runFollowUp(cfg) {
+    var lock = LockService.getDocumentLock();
+    if (!lock.tryLock(0)) throw new Error(BUSY_MSG);
+    try {
+      return followUp_(cfg);
+    } finally {
+      lock.releaseLock();
+    }
+  }
+
   // ---------- pure helpers (dites di tests/code.test.mjs) ----------
 
   /** Baris yang ditimpa (0 = baris baru). Menolak nama yang dipakai template lain. */
@@ -229,13 +242,68 @@
       if (!email) return;
       if (filterIdx >= 0 && String(r[filterIdx] || "").trim().toLowerCase() !== String(filter.value || "").trim().toLowerCase()) return;
       if (status === "UNSUBSCRIBED") { out.skippedUnsub++; return; }
-      if ((status === "SENT" || status === "DRAFT") && !resend) { out.skippedSent++; return; }
+      if ((status === "SENT" || status === "DRAFT" || FOLLOW_STATES.indexOf(status) >= 0) && !resend) { out.skippedSent++; return; }
       if (!EMAIL_RE.test(email)) { out.invalid.push(i); return; }
       if (seen[email]) { out.duplicate.push(i); return; }
       seen[email] = true;
       out.jobs.push(i);
     });
     return out;
+  }
+
+  /** Baris SENT yang bisa di-follow-up. noThread = terkirim sebelum thread_id disimpan. */
+  function selectFollowUps(headers, rows, emailCol, filter) {
+    var statusIdx = headers.indexOf(STATUS_COL);
+    var threadIdx = headers.indexOf(THREAD_COL);
+    var out = { jobs: [], noThread: 0 };
+    selectRows(headers, rows, emailCol, true, filter).jobs.forEach(function (i) {
+      if (statusIdx < 0 || String(rows[i][statusIdx]).trim().toUpperCase() !== "SENT") return;
+      var threadId = threadIdx < 0 ? "" : String(rows[i][threadIdx] || "").trim();
+      if (threadId) out.jobs.push({ row: i, threadId: threadId });
+      else out.noThread++;
+    });
+    return out;
+  }
+
+  /** messages = [{from, autoSubmitted}] tanpa draft. me = alamat milik pengirim. */
+  function threadState(messages, me) {
+    var mine = me.map(function (a) { return a.toLowerCase(); });
+    var sentByMe = 0, replied = false, bounced = false;
+    messages.forEach(function (m) {
+      var address = (/<([^>]*)>/.exec(m.from) || [null, m.from])[1].trim().toLowerCase();
+      if (mine.indexOf(address) >= 0) sentByMe++;
+      else if (/^(mailer-daemon|postmaster)@/.test(address)) bounced = true;
+      else if (!m.autoSubmitted || m.autoSubmitted === "no") replied = true;
+    });
+    if (replied) return "REPLIED";
+    if (bounced) return "BOUNCED";
+    // A second message of ours means it was already followed up, even if the status write was lost.
+    return sentByMe > 1 ? "FOLLOWED_UP" : "SEND";
+  }
+
+  /** Email mentah (RFC 2822) berisi balasan HTML. */
+  function buildReplyMime(mail) {
+    var clean = function (v) { return String(v).replace(/[\r\n]+/g, " "); };
+    // shortcut: one encoded word per header, not folded at 75 chars; fold it if a client garbles long subjects.
+    var encode = function (v) {
+      return /^[\x20-\x7e]*$/.test(v) ? v : "=?UTF-8?B?" + Utilities.base64Encode(v, Utilities.Charset.UTF_8) + "?=";
+    };
+    var from = clean(mail.from).replace(/^"?(.*?)"?\s*<([^>]*)>$/, function (all, name, address) {
+      if (/^[\x20-\x7e]*$/.test(name)) return all;
+      return encode(name) + " <" + address + ">";
+    });
+    return [
+      "From: " + from,
+      "To: " + clean(mail.to),
+      "Subject: " + encode(clean(mail.subject)),
+      "In-Reply-To: " + clean(mail.messageId),
+      "References: " + clean(mail.messageId),
+      "MIME-Version: 1.0",
+      "Content-Type: text/html; charset=UTF-8",
+      "Content-Transfer-Encoding: base64",
+      "",
+      Utilities.base64Encode(mail.html, Utilities.Charset.UTF_8),
+    ].join("\r\n");
   }
 
   /** Nomor → format internasional tanpa "+" (628xxx), atau "" kalau tidak valid. */
@@ -349,6 +417,7 @@
     var tpl = prepare_(cfg);
     ensureColumn_(sheet, data.headers, STATUS_COL);
     ensureColumn_(sheet, data.headers, SENT_AT_COL);
+    if (!draft) ensureColumn_(sheet, data.headers, THREAD_COL);
     var emailIdx = data.headers.indexOf(cfg.emailCol);
     var emailAt = function (i) { return data.rows[i][emailIdx]; };
 
@@ -362,11 +431,19 @@
       var i = sel.jobs[k];
       var row = rowObject_(data.headers, data.rows[i]);
       var status = draft ? "DRAFT" : "SENT";
+      var sent = null;
       try {
         var mail = buildMail_(tpl, row, cfg);
         var to = row[cfg.emailCol].trim();
-        if (draft) GmailApp.createDraft(to, mail.subject, mail.text, mail.options);
-        else GmailApp.sendEmail(to, mail.subject, mail.text, mail.options);
+        var gmailDraft = GmailApp.createDraft(to, mail.subject, mail.text, mail.options);
+        if (!draft) {
+          try {
+            sent = gmailDraft.send();
+          } catch (err) {
+            gmailDraft.deleteDraft(); // don't leave an unsent copy behind
+            throw err;
+          }
+        }
         ok++;
       } catch (err) {
         status = "FAILED: " + err.message;
@@ -374,12 +451,86 @@
         fail++;
       }
       // Outside the try: a failed status write must not relabel a sent email as FAILED (it would be resent).
-      if (!markRow_(sheet, cfg.emailCol, emailAt(i), i, status, false)) {
+      // Empty thread_id on failure or draft, so an old thread is never followed up.
+      var threadId = "";
+      try {
+        if (sent) threadId = sent.getThread().getId();
+      } catch (err) {
+        errors.push("Baris " + (i + 2) + ": terkirim, tapi tidak bisa di-follow-up (" + err.message + ")");
+      }
+      if (!markRow_(sheet, cfg.emailCol, emailAt(i), i, status, false, threadId)) {
         errors.unshift(emailAt(i) + ": " + status + ", tapi barisnya tidak ditemukan lagi untuk ditandai.");
       }
       SpreadsheetApp.flush();
     }
     return { ok: ok, fail: fail, remaining: sel.jobs.length - k, timedOut: timedOut, errors: errors.slice(0, 5) };
+  }
+
+  function followUp_(cfg) {
+    var started = Date.now();
+    var days = Number(cfg.followDays);
+    if (!(days >= 0) || cfg.followDays === "") throw new Error("Isi jeda hari (0 atau lebih).");
+    if (String(cfg.followTemplate || "").indexOf("saved:") !== 0) throw new Error("Pilih template follow-up dulu.");
+    var html = getTemplateHtml(cfg.followTemplate.slice(6));
+    if (extractDataImages(html).images.length) throw new Error("Template follow-up belum mendukung gambar tempel. Pakai gambar dari URL.");
+    var sheet = sheetById_(cfg.sheetId);
+    var data = readSheet_(sheet);
+    var sel = selectFollowUps(data.headers, data.rows, cfg.emailCol, cfg.filter);
+    var emailIdx = data.headers.indexOf(cfg.emailCol);
+    var me = [Session.getActiveUser().getEmail()].concat(GmailApp.getAliases());
+
+    var out = { ok: 0, fail: 0, replied: 0, bounced: 0, early: 0, noThread: sel.noThread, remaining: 0, errors: [] };
+    var k = 0;
+    for (; k < sel.jobs.length; k++) {
+      if (Date.now() - started > MAX_RUN_MS || MailApp.getRemainingDailyQuota() < 1) break;
+      var i = sel.jobs[k].row;
+      var email = data.rows[i][emailIdx];
+      var status = "";
+      try {
+        var thread = GmailApp.getThreadById(sel.jobs[k].threadId);
+        if (!thread) throw new Error("Percakapan email awal tidak ditemukan.");
+        var messages = thread.getMessages().filter(function (m) { return !m.isDraft(); });
+        var first = messages[0];
+        var state = threadState(messages.map(function (m) {
+          return { from: m.getFrom(), autoSubmitted: m.getHeader("Auto-Submitted") };
+        }), me);
+        if (state !== "SEND") {
+          status = state;
+          if (state === "REPLIED") out.replied++;
+          if (state === "BOUNCED") out.bounced++;
+        } else if (Date.now() - first.getDate().getTime() < days * 24 * 60 * 60 * 1000) {
+          out.early++;
+        } else {
+          // Replies to another Reply-To address never reach this thread, so "no reply" can't be known.
+          var replyTo = first.getReplyTo();
+          if (replyTo && threadState([{ from: replyTo }], me) !== "SEND") {
+            throw new Error("Email awal memakai Reply-to lain, balasan tidak bisa dicek.");
+          }
+          var mime = buildReplyMime({
+            from: first.getFrom(),
+            to: first.getTo(),
+            subject: "Re: " + first.getSubject(),
+            messageId: first.getHeader("Message-ID") || first.getHeader("Message-Id"),
+            html: fillTemplate(html, rowObject_(data.headers, data.rows[i]), true),
+          });
+          Gmail.Users.Messages.send(
+            { raw: Utilities.base64EncodeWebSafe(mime, Utilities.Charset.UTF_8), threadId: thread.getId() }, "me");
+          status = "FOLLOWED_UP";
+          out.ok++;
+        }
+      } catch (err) {
+        // Status stays SENT: writing FAILED would make the next merge resend the first email.
+        out.errors.push("Baris " + (i + 2) + ": " + err.message);
+        out.fail++;
+      }
+      if (status && !markRow_(sheet, cfg.emailCol, email, i, status, false)) {
+        out.errors.unshift(email + ": " + status + ", tapi barisnya tidak ditemukan lagi untuk ditandai.");
+      }
+      SpreadsheetApp.flush();
+    }
+    out.remaining = sel.jobs.length - k;
+    out.errors = out.errors.slice(0, 5);
+    return out;
   }
 
   /** Muat template + lampiran sekali untuk semua baris. */
@@ -497,7 +648,7 @@
   }
 
   /** Baca ulang sheet tepat sebelum menulis, karena baris/kolom bisa dipindah orang lain. */
-  function markRow_(sheet, emailCol, email, hint, status, strict) { // emailCol/email = kolom/nilai nomor di mode WA
+  function markRow_(sheet, emailCol, email, hint, status, strict, threadId) { // emailCol/email = kolom/nilai nomor di mode WA
     var data = readSheet_(sheet);
     var statusIdx = data.headers.indexOf(STATUS_COL);
     var sentAtIdx = data.headers.indexOf(SENT_AT_COL);
@@ -507,6 +658,8 @@
     if (i < 0) return false;
     sheet.getRange(i + 2, statusIdx + 1).setValue(status);
     if ((status === "SENT" || status === OPENED) && sentAtIdx >= 0) sheet.getRange(i + 2, sentAtIdx + 1).setValue(new Date());
+    var threadIdx = data.headers.indexOf(THREAD_COL);
+    if (threadId !== undefined && threadIdx >= 0) sheet.getRange(i + 2, threadIdx + 1).setValue(threadId);
     return true;
   }
 
@@ -528,5 +681,6 @@
       templateRow: templateRow, selectRows: selectRows, fillTemplate: fillTemplate, extractDataImages: extractDataImages,
       htmlToText: htmlToText, driveIds: driveIds, normalizePhone: normalizePhone, waLink: waLink,
       selectPhoneRows: selectPhoneRows, locateRow: locateRow,
+      selectFollowUps: selectFollowUps, threadState: threadState, buildReplyMime: buildReplyMime,
     };
   }

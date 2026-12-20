@@ -93,6 +93,10 @@ function fakeGoogle({ table, onSend = () => {}, locked = false }) {
     GmailApp: {
       getDraft: () => ({ getMessage: () => ({ getBody: () => "<p>hi</p>", getSubject: () => "s", getAttachments: () => [] }) }),
       sendEmail: (to, subject, text) => { sent.push({ to, subject, text }); onSend(to, table); },
+      createDraft(to, subject, text) {
+        const self = this;
+        return { send: () => { self.sendEmail(to, subject, text); return { getThread: () => ({ getId: () => "t-" + to }) }; } };
+      },
     },
   };
   vm.createContext(context);

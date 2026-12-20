@@ -105,6 +105,18 @@ Yang perlu diketahui:
 - Hasil atau kegagalan dikirim ke emailmu.
 - Kalau kuota habis, sisanya dicoba lagi 24 jam kemudian (tidak berlaku kalau **Kirim ulang** dicentang).
 
+### Follow-up
+
+Untuk mengingatkan penerima yang belum membalas. Follow-up dikirim sebagai balasan atas email pertama.
+
+1. Buat template follow-up lewat **New** (gambar harus dari URL).
+2. Klik **Follow-up**, pilih template dan jeda hari, lalu **Kirim Follow-up**.
+
+- Hanya baris `SENT` yang belum membalas, sekali per baris. Filter Rows ikut berlaku.
+- Email yang dikirim sebelum fitur ini ada tidak punya `thread_id`, jadi tidak ikut.
+- Tanpa lampiran, Cc, dan Bcc. Subject otomatis `Re: ...`.
+- Kalau email awal memakai Reply-to alamat lain, follow-up ditolak karena balasan tidak bisa dicek.
+
 ## 7. Status di Sheet
 
 Bablast menambahkan kolom `status` dan `sent_at`.
@@ -112,6 +124,7 @@ Bablast menambahkan kolom `status` dan `sent_at`.
 | Status | Arti | Pada pengiriman berikutnya |
 |---|---|---|
 | `SENT` | Terkirim | Dilewati, kecuali **Kirim ulang** dicentang |
+| `FOLLOWED_UP` / `REPLIED` / `BOUNCED` | Sudah di-follow-up / sudah dibalas / email mental | Dilewati, kecuali **Kirim ulang** dicentang |
 | `DRAFT` | Draft sudah dibuat | Dilewati, kecuali **Kirim ulang** dicentang |
 | `FAILED: ...` | Gagal, alasannya tertulis | Dicoba lagi |
 | `INVALID_EMAIL` | Format email salah | Diperiksa lagi |

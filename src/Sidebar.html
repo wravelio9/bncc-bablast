@@ -136,6 +136,7 @@
     <a href="#" data-toggle="filterPanel">Filter Rows</a>
     <a href="#" class="email-only" data-toggle="attachPanel">Attachments</a>
     <a href="#" class="email-only" data-toggle="schedulePanel">Schedule</a>
+    <a href="#" class="email-only" data-toggle="followPanel">Follow-up</a>
     <a href="#" id="reset">Reset</a>
   </div>
 
@@ -158,6 +159,17 @@
       <button id="cancelBtn">Batalkan jadwal</button>
     </div>
     <div class="hint" id="scheduled"></div>
+  </div>
+
+  <div class="panel email-only" id="followPanel" hidden>
+    <div class="row">
+      <select id="followTemplate" aria-label="Template follow-up"></select>
+      <span>setelah</span>
+      <input type="number" id="followDays" min="0" value="3" aria-label="Jeda hari" style="width:70px">
+      <span>hari</span>
+      <button id="followBtn">Kirim Follow-up</button>
+    </div>
+    <div class="hint">Balasan di percakapan yang sama, hanya untuk baris SENT yang belum dibalas. Tanpa lampiran dan Cc/Bcc.</div>
   </div>
 
   <div class="actions">
@@ -192,7 +204,7 @@
 
 <script>
   var $ = function (id) { return document.getElementById(id); };
-  var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments", "phoneCol", "message"];
+  var FIELDS = ["from", "fromName", "replyTo", "emailCol", "cc", "bcc", "subject", "template", "attachments", "phoneCol", "message", "followTemplate", "followDays"];
   var sheetId;
   var editingName = "";
 
@@ -231,6 +243,10 @@
       $("template").appendChild(group);
     });
     if (selected) $("template").value = selected;
+    var follow = $("followTemplate").value;
+    $("followTemplate").innerHTML = "";
+    t.saved.forEach(function (x) { $("followTemplate").appendChild(option(x.value, x.label)); });
+    if (follow) $("followTemplate").value = follow;
   }
   function channel() { return document.body.classList.contains("wa") ? "wa" : "email"; }
   function appear(el) {
@@ -270,6 +286,8 @@
       ["replyTo", "cc", "bcc"].forEach(function (f) { $(f).hidden = !s[f]; });
       // Last typed values win over the tab's saved settings.
       if (d.last) { $("fromName").value = d.last.fromName; $("subject").value = d.last.subject; }
+      if (s.followTemplate) $("followTemplate").value = s.followTemplate;
+      $("followDays").value = s.followDays || "3";
       $("filterValue").value = filter.value || "";
       // An active filter or attachment must never be hidden from the sender.
       $("filterPanel").hidden = !filter.col;
@@ -394,6 +412,17 @@
   }
   link("mergeBtn", function () { merge("send", "Kirim email ke semua baris yang lolos?"); });
   link("draftBtn", function () { merge("draft", "Buat draft untuk semua baris yang lolos?"); });
+  link("followBtn", function () {
+    if (!confirm("Kirim follow-up ke baris SENT yang belum membalas?")) return;
+    call("runFollowUp", [config()], function (r) {
+      var text = "Follow-up terkirim: " + r.ok + " · Sudah dibalas: " + r.replied + " · Bounce: " + r.bounced + " · Gagal: " + r.fail;
+      if (r.early) text += "\n" + r.early + " baris belum melewati jeda hari.";
+      if (r.noThread) text += "\n" + r.noThread + " baris SENT tidak punya thread_id (terkirim sebelum fitur ini).";
+      if (r.remaining) text += "\nMasih " + r.remaining + " baris tersisa (batas waktu/kuota). Jalankan lagi untuk lanjut.";
+      if (r.errors.length) text += "\n" + r.errors.join("\n");
+      show(text, r.fail ? "err" : "ok");
+    });
+  });
   link("testBtn", function () { call("sendTest", [config()], function (m) { show(m, "ok"); }); });
   link("saveBtn", function () { call("saveConfig", [config()], function () { show("Pengaturan tersimpan.", "ok"); }); });
   link("reset", function () { if (confirm("Hapus pengaturan tersimpan untuk tab ini?")) call("resetConfig", [sheetId], load); });
