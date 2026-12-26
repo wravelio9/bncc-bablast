@@ -1,7 +1,5 @@
 # BNCC Bablast: Automated Blast Tools by BNCC
 
-Develop by: Wilson as FAVE Staff 38
-
 ## Apa itu BNCC Bablast?
 
 Bablast adalah alat **mail merge** (kirim email massal yang isinya disesuaikan per penerima) yang berjalan langsung di Google Sheets. Daftar kontak ada di Sheet, isi email dibuat sekali, lalu Bablast mengirim satu email untuk setiap baris dari akun Gmail yang sedang login.
